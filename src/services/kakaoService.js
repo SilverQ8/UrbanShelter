@@ -450,4 +450,80 @@ export async function fetchKakaoBuildingDetail({ lat, lng, name, category }) {
   return detail;
 }
 
+/**
+ * Search places, buildings, and addresses in real-time via Kakao Maps JS SDK
+ * @param {string} query
+ * @param {{ lat: number, lng: number }|null} userLocation
+ * @returns {Promise<Array<{ name: string, roadAddress: string, category: string, lat: number, lng: number, source: string }>>}
+ */
+export async function searchKakaoPlacesByKeyword(query, userLocation = null) {
+  if (!query || !query.trim()) return [];
+  const trimmed = query.trim();
+
+  const isLoaded = await initKakaoSdk();
+  if (!isLoaded || !window.kakao?.maps?.services) return [];
+
+  const ps = new window.kakao.maps.services.Places();
+  const geocoder = new window.kakao.maps.services.Geocoder();
+
+  const keywordPromise = new Promise((resolve) => {
+    const timer = setTimeout(() => resolve([]), 1800);
+    const options = { size: 15 };
+    if (userLocation?.lat && userLocation?.lng) {
+      options.location = new window.kakao.maps.LatLng(userLocation.lat, userLocation.lng);
+    }
+
+    ps.keywordSearch(trimmed, (data, status) => {
+      clearTimeout(timer);
+      if (status === window.kakao.maps.services.Status.OK && Array.isArray(data)) {
+        resolve(
+          data
+            .map((item) => ({
+              name: item.place_name,
+              roadAddress: item.road_address_name || item.address_name || item.place_name,
+              category: item.category_group_name || item.category_name?.split('>').pop()?.trim() || '건물·장소',
+              lat: parseFloat(item.y),
+              lng: parseFloat(item.x),
+              source: 'kakao-sdk'
+            }))
+            .filter((item) => item.name && !isNaN(item.lat) && !isNaN(item.lng))
+        );
+      } else {
+        resolve([]);
+      }
+    }, options);
+  });
+
+  const addressPromise = new Promise((resolve) => {
+    const timer = setTimeout(() => resolve([]), 1500);
+    geocoder.addressSearch(trimmed, (data, status) => {
+      clearTimeout(timer);
+      if (status === window.kakao.maps.services.Status.OK && Array.isArray(data)) {
+        resolve(
+          data
+            .slice(0, 5)
+            .map((item) => {
+              const roadAddr = item.road_address?.address_name || item.address?.address_name || item.address_name || '';
+              const bName = item.road_address?.building_name || '';
+              return {
+                name: bName || roadAddr,
+                roadAddress: roadAddr,
+                category: bName ? '건물명' : '도로명·지번주소',
+                lat: parseFloat(item.y),
+                lng: parseFloat(item.x),
+                source: 'kakao-addr'
+              };
+            })
+            .filter((item) => item.name && !isNaN(item.lat) && !isNaN(item.lng))
+        );
+      } else {
+        resolve([]);
+      }
+    });
+  });
+
+  const [kwResults, addrResults] = await Promise.all([keywordPromise, addressPromise]);
+  return [...kwResults, ...addrResults];
+}
+
 

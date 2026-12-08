@@ -4,6 +4,7 @@
 // 2. Real-time Geocoder (/api/geocode) for coordinate conversion
 
 import { searchPlaces as searchLocalPlaces } from '../data/haeundaePlaces';
+import { searchKakaoPlacesByKeyword } from './kakaoService';
 
 // In-memory geocode cache
 const geocodeCache = new Map();
@@ -110,56 +111,68 @@ export async function searchAddressLive(query, userLocation = null) {
     };
   });
 
-  // 2. Fetch live official results processed directly by backend
-  try {
+  // 2. Fetch live results from Kakao Maps SDK & backend API in parallel
+  const kakaoPromise = searchKakaoPlacesByKeyword(trimmed, hasLoc ? userLocation : null).catch(() => []);
+  const backendPromise = (async () => {
     let backendUrl = `/api/address/search?q=${encodeURIComponent(trimmed)}`;
     if (hasLoc) {
       backendUrl += `&lat=${userLocation.lat}&lng=${userLocation.lng}`;
     }
-    const resp = await fetch(backendUrl);
+    const resp = await fetch(backendUrl, { signal: AbortSignal.timeout(3500) });
+    if (!resp.ok) return [];
+    const data = await resp.json();
+    return Array.isArray(data) ? data : [];
+  })().catch((err) => {
+    console.warn('Backend address search failed, using fallback:', err);
+    return [];
+  });
 
-    if (resp.ok) {
-      const backendResults = await resp.json();
-      
-      // Deduplicate by name and roadAddress
-      const seen = new Set();
-      const merged = [];
+  const [kakaoSettled, backendSettled] = await Promise.allSettled([kakaoPromise, backendPromise]);
+  const kakaoResults = kakaoSettled.status === 'fulfilled' ? kakaoSettled.value : [];
+  const backendResults = backendSettled.status === 'fulfilled' ? backendSettled.value : [];
 
-      for (const item of [...backendResults, ...localResults]) {
-        if (!item || !item.name) continue;
-        const cleanKey = `${item.name.replace(/\s+/g, '')}_${(item.roadAddress || '').replace(/\s+/g, '')}`;
-        if (!seen.has(cleanKey)) {
-          seen.add(cleanKey);
-          if (hasLoc && item.lat && item.lng && (!item.distanceKm || item.distanceKm === 999999)) {
-            const d = getHaversineKm(userLocation.lat, userLocation.lng, item.lat, item.lng);
-            item.distanceKm = d;
-            item.distanceText = d < 1 ? `${Math.round(d * 1000)}m` : `${d.toFixed(1)}km`;
-          }
-          merged.push(item);
+  const combined = [...kakaoResults, ...backendResults, ...localResults];
+  if (combined.length > 0) {
+    const seen = new Set();
+    const merged = [];
+
+    for (const item of combined) {
+      if (!item || !item.name) continue;
+      const cleanKey = `${item.name.replace(/\s+/g, '')}_${(item.roadAddress || '').replace(/\s+/g, '')}`;
+      if (!seen.has(cleanKey)) {
+        seen.add(cleanKey);
+        if (hasLoc && item.lat && item.lng && (!item.distanceKm || item.distanceKm === 999999)) {
+          const d = getHaversineKm(userLocation.lat, userLocation.lng, item.lat, item.lng);
+          item.distanceKm = d;
+          item.distanceText = d < 1 ? `${Math.round(d * 1000)}m` : `${d.toFixed(1)}km`;
         }
+        merged.push(item);
       }
-
-      if (hasLoc) {
-        const qLower = trimmed.toLowerCase();
-        merged.sort((a, b) => {
-          const aName = (a.name || '').toLowerCase();
-          const bName = (b.name || '').toLowerCase();
-
-          let aScore = aName === qLower ? 120 : aName.startsWith(qLower) ? 60 : 0;
-          let bScore = bName === qLower ? 120 : bName.startsWith(qLower) ? 60 : 0;
-
-          const aDist = a.distanceKm !== undefined ? a.distanceKm : 999999;
-          const bDist = b.distanceKm !== undefined ? b.distanceKm : 999999;
-
-          if (aScore === bScore) return aDist - bDist;
-          return (bScore - bDist * 0.15) - (aScore - aDist * 0.15);
-        });
-      }
-
-      return merged.slice(0, 12);
     }
-  } catch (err) {
-    console.warn('Backend address search failed, falling back to local:', err);
+
+    const qLower = trimmed.toLowerCase().replace(/\s+/g, '');
+    merged.sort((a, b) => {
+      const aName = (a.name || '').toLowerCase().replace(/\s+/g, '');
+      const bName = (b.name || '').toLowerCase().replace(/\s+/g, '');
+
+      let aScore = aName === qLower ? 120 : aName.startsWith(qLower) ? 70 : aName.includes(qLower) ? 35 : 0;
+      let bScore = bName === qLower ? 120 : bName.startsWith(qLower) ? 70 : bName.includes(qLower) ? 35 : 0;
+
+      // Kakao SDK / 공식 API 결과에 소폭 가산점 (건물명 정확도 우선)
+      if (a.source === 'kakao-sdk' || a.source === 'kakao-rest') aScore += 10;
+      if (b.source === 'kakao-sdk' || b.source === 'kakao-rest') bScore += 10;
+
+      const aDist = a.distanceKm !== undefined ? a.distanceKm : 999999;
+      const bDist = b.distanceKm !== undefined ? b.distanceKm : 999999;
+
+      if (aScore === bScore) return aDist - bDist;
+      if (hasLoc) {
+        return (bScore - Math.min(bDist, 300) * 0.15) - (aScore - Math.min(aDist, 300) * 0.15);
+      }
+      return bScore - aScore;
+    });
+
+    return merged.slice(0, 15);
   }
 
   return localResults.slice(0, 12);

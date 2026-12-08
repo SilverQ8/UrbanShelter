@@ -1,72 +1,102 @@
-import https from 'https';
-import { proj4 } from '../_lib/geo.js';
 
-function fetchAddressBackend(query) {
-  return new Promise((resolve) => {
-    const url = `https://m.map.kakao.com/actions/searchView?q=${encodeURIComponent(query)}`;
-    
-    const req = https.get(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1',
-        'Referer': 'https://m.map.kakao.com/'
-      }
-    }, (res) => {
-      let html = '';
-      res.on('data', (chunk) => html += chunk);
-      res.on('end', () => {
-        try {
-          const results = [];
-          const itemRegex = /<li class="search_item[^"]*"[^>]*data-wx="([^"]+)"[^>]*data-wy="([^"]+)"[^>]*data-title="([^"]+)"([\s\S]*?)<\/li>/g;
-          let match;
-
-          while ((match = itemRegex.exec(html)) !== null) {
-            const wx = parseFloat(match[1]);
-            const wy = parseFloat(match[2]);
-            const title = match[3];
-            const inner = match[4];
-
-            const catMatch = inner.match(/<span class="txt_ginfo\s*">([^<]+)<\/span>/);
-            const category = catMatch ? catMatch[1].trim() : '일반 장소';
-
-            const addrMatch = inner.match(/<span class="txt_g">([^<]+)<\/span>/);
-            const rawAddr = addrMatch ? addrMatch[1].replace(/\s+/g, ' ').trim() : '';
-
-            let lat = null;
-            let lng = null;
-            if (!isNaN(wx) && !isNaN(wy)) {
-              const [wLng, wLat] = proj4("EPSG:5181", "EPSG:4326", [wx * 0.4, wy * 0.4]);
-              lat = parseFloat(wLat.toFixed(6));
-              lng = parseFloat(wLng.toFixed(6));
-            }
-
-            results.push({
-              name: title,
-              roadAddress: rawAddr || title,
-              category,
-              lat,
-              lng,
-              source: 'backend-official'
-            });
-          }
-
-          resolve(results.slice(0, 25));
-        } catch (err) {
-          console.error('Error parsing backend address search:', err);
-          resolve([]);
-        }
-      });
+async function fetchKakaoRestSearch(query, lat, lng) {
+  const restKey = process.env.KAKAO_REST_API_KEY;
+  if (!restKey) return [];
+  try {
+    let url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(query)}&size=15`;
+    if (!isNaN(lat) && !isNaN(lng)) {
+      url += `&y=${lat}&x=${lng}`;
+    }
+    const resp = await fetch(url, {
+      headers: { Authorization: `KakaoAK ${restKey}` },
+      signal: AbortSignal.timeout(3000)
     });
+    if (!resp.ok) return [];
+    const data = await resp.json();
+    return (data.documents || []).map((doc) => ({
+      name: doc.place_name,
+      roadAddress: doc.road_address_name || doc.address_name || doc.place_name,
+      category: doc.category_group_name || doc.category_name?.split('>').pop()?.trim() || '건물·장소',
+      lat: parseFloat(doc.y),
+      lng: parseFloat(doc.x),
+      source: 'kakao-rest'
+    })).filter((d) => d.name && !isNaN(d.lat) && !isNaN(d.lng));
+  } catch {
+    return [];
+  }
+}
 
-    req.on('error', (err) => {
-      console.warn('Backend address search HTTP error:', err.message);
-      resolve([]);
+async function fetchTmapPoiSearch(query, lat, lng) {
+  const appKey = process.env.TMAP_APP_KEY || process.env.VITE_TMAP_APP_KEY;
+  if (!appKey) return [];
+  try {
+    let url = `https://apis.openapi.sk.com/tmap/pois?version=1&searchKeyword=${encodeURIComponent(query)}&resCoordType=WGS84GEO&reqCoordType=WGS84GEO&count=15`;
+    if (!isNaN(lat) && !isNaN(lng)) {
+      url += `&centerLat=${lat}&centerLon=${lng}&searchtypCd=A`;
+    }
+    const resp = await fetch(url, {
+      headers: { appKey, Accept: 'application/json' },
+      signal: AbortSignal.timeout(3000)
     });
+    if (!resp.ok) return [];
+    const data = await resp.json();
+    const pois = data?.searchPoiInfo?.pois?.poi || [];
+    return pois.map((p) => {
+      const roadAddr = [p.upperAddrName, p.middleAddrName, p.roadName, p.buildingNo1 && p.buildingNo2 && p.buildingNo2 !== '0' ? `${p.buildingNo1}-${p.buildingNo2}` : p.buildingNo1]
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+      const jibunAddr = [p.upperAddrName, p.middleAddrName, p.lowerAddrName, p.firstNo].filter(Boolean).join(' ').trim();
+      return {
+        name: p.name,
+        roadAddress: roadAddr || jibunAddr || p.name,
+        category: p.lowerBizName || p.middleBizName || '건물·장소',
+        lat: parseFloat(p.noorLat || p.frontLat),
+        lng: parseFloat(p.noorLon || p.frontLon),
+        source: 'tmap-poi'
+      };
+    }).filter((d) => d.name && !isNaN(d.lat) && !isNaN(d.lng));
+  } catch {
+    return [];
+  }
+}
 
-    req.setTimeout(4000, () => {
-      req.destroy();
-      resolve([]);
+async function fetchNominatimSearch(query) {
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&countrycodes=kr&limit=12&addressdetails=1&accept-language=ko`;
+    const resp = await fetch(url, {
+      headers: { 'User-Agent': 'UrbanShelter-App/1.0' },
+      signal: AbortSignal.timeout(3500)
     });
-  });
+    if (!resp.ok) return [];
+    const data = await resp.json();
+    if (!Array.isArray(data)) return [];
+    return data.map((item) => {
+      const addr = item.address || {};
+      const roadPart = [addr.province || addr.city, addr.borough || addr.county, addr.road, addr.house_number].filter(Boolean).join(' ');
+      const shortName = item.name || item.display_name?.split(',')[0]?.trim() || query;
+      return {
+        name: shortName,
+        roadAddress: roadPart || item.display_name || shortName,
+        category: item.type || item.class || '장소',
+        lat: parseFloat(item.lat),
+        lng: parseFloat(item.lon),
+        source: 'osm-nominatim'
+      };
+    }).filter((d) => d.name && !isNaN(d.lat) && !isNaN(d.lng));
+  } catch {
+    return [];
+  }
+}
+
+async function fetchAddressBackend(query, lat, lng) {
+  const kakaoItems = await fetchKakaoRestSearch(query, lat, lng);
+  if (kakaoItems.length > 0) return kakaoItems;
+
+  const tmapItems = await fetchTmapPoiSearch(query, lat, lng);
+  if (tmapItems.length > 0) return tmapItems;
+
+  return await fetchNominatimSearch(query);
 }
 
 function calcDistanceKm(lat1, lon1, lat2, lon2) {
@@ -96,7 +126,7 @@ export default async function handler(req, res) {
   const rawLng = parseFloat(req.query.lng);
   const hasUserLoc = !isNaN(rawLat) && !isNaN(rawLng);
 
-  let items = await fetchAddressBackend(queryTrimmed);
+  let items = await fetchAddressBackend(queryTrimmed, rawLat, rawLng);
 
   if (hasUserLoc && items.length > 0) {
     items = items.map((item) => {
