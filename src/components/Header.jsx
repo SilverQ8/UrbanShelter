@@ -15,7 +15,7 @@ export default function Header({
   onResetLive,
   poiSlot = null
 }) {
-  const { toggleLang, t } = useLanguage();
+  const { t } = useLanguage();
   const formattedHour = `${String(Math.floor(simulatedHour)).padStart(2, '0')}:${String(Math.round((simulatedHour % 1) * 60)).padStart(2, '0')}`;
   const themeLabel = t(`header.theme.${mapThemeSetting}`);
 
@@ -64,17 +64,6 @@ export default function Header({
             <span style={{ color: 'var(--text-dim)' }}>✕</span>
           </button>
         )}
-
-        {/* 언어 전환 (한국어 / English) */}
-        <button
-          type="button"
-          className="reset-btn lang-toggle-btn"
-          onClick={toggleLang}
-          title={t('lang.switchTitle')}
-          aria-label={t('lang.switchTitle')}
-        >
-          {t('lang.switchBtn')}
-        </button>
 
         {/* 2D / 3D 지도 전환 */}
         <button

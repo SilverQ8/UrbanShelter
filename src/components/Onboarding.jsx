@@ -4,7 +4,7 @@ import { getNeedOptions } from '../utils/profile';
 import { useLanguage } from '../contexts/LanguageContext';
 
 export default function Onboarding({ initialNeeds = [], isFirstRun, onConfirm, onSkip }) {
-  const { lang, setLang, t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [needs, setNeeds] = useState(initialNeeds);
   const needOptions = getNeedOptions(lang);
 
@@ -15,33 +15,6 @@ export default function Onboarding({ initialNeeds = [], isFirstRun, onConfirm, o
   return (
     <div className="onboarding-backdrop" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
       <div className="onboarding-card glass-panel">
-        <div className="onboarding-lang-row" role="group" aria-label={t('lang.label')}>
-          <button
-            type="button"
-            className={`onboarding-lang-btn ${lang === 'ko' ? 'active' : ''}`}
-            aria-pressed={lang === 'ko'}
-            onClick={() => setLang('ko')}
-          >
-            한국어
-          </button>
-          <button
-            type="button"
-            className={`onboarding-lang-btn ${lang === 'en' ? 'active' : ''}`}
-            aria-pressed={lang === 'en'}
-            onClick={() => setLang('en')}
-          >
-            English
-          </button>
-          <button
-            type="button"
-            className={`onboarding-lang-btn ${lang === 'ja' ? 'active' : ''}`}
-            aria-pressed={lang === 'ja'}
-            onClick={() => setLang('ja')}
-          >
-            日本語
-          </button>
-        </div>
-
         <h2 id="onboarding-title" className="onboarding-title">
           {t('onboarding.title')}
         </h2>
