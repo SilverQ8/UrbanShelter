@@ -11,6 +11,7 @@ import {
   CloudRain
 } from 'lucide-react';
 import { formatDistance, formatDistanceParts, formatDuration, formatDurationParts } from '../utils/format';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export default function Dashboard({
   mode,
@@ -22,6 +23,8 @@ export default function Dashboard({
   isCar = false,
   travelMode = 'foot'
 }) {
+  const { lang, t } = useLanguage();
+
   if (!recommendedRoute || !standardRoute) {
     return null;
   }
@@ -29,7 +32,7 @@ export default function Dashboard({
   // Differences between recommended route and baseline shortest
   const distDiff = recommendedRoute.totalDistance - standardRoute.totalDistance;
   const totalDistParts = formatDistanceParts(recommendedRoute.totalDistance);
-  const totalTimeParts = formatDurationParts(recommendedRoute.estimatedMinutes);
+  const totalTimeParts = formatDurationParts(recommendedRoute.estimatedMinutes, lang);
   const timeDiff = recommendedRoute.estimatedMinutes - standardRoute.estimatedMinutes;
   const isNight = !sunPos?.isDaylight || recommendedRoute.shadeRatio === null;
   const shadeDiff = (!isNight && typeof recommendedRoute.shadeRatio === 'number' && typeof standardRoute.shadeRatio === 'number')
@@ -45,32 +48,32 @@ export default function Dashboard({
           {travelMode === 'transit' ? (
             <span className="route-type-badge badge-transit">
               <Navigation size={13} />
-              <span>대중교통 최적 경로 (TMAP 실시간 지하철·버스 노선 연동)</span>
+              <span>{t('dash.badge.transit')}</span>
             </span>
           ) : (
             <>
               {mode === 'standard' && (
                 <span className="route-type-badge badge-standard">
                   <Navigation size={13} />
-                  <span>{isCar ? '차량 기준 경로' : '가장 짧은 도보 경로 (비교 기준)'}</span>
+                  <span>{isCar ? t('dash.badge.car') : t('dash.badge.standard')}</span>
                 </span>
               )}
               {mode === 'shade' && (
                 <span className="route-type-badge badge-shade">
                   <SunMedium size={13} />
-                  <span>폭염 안심 그늘 경로 (실시간 태양 위치 및 건물 그늘 분석)</span>
+                  <span>{t('dash.badge.shade')}</span>
                 </span>
               )}
               {mode === 'rain' && (
                 <span className="route-type-badge badge-standard">
                   <CloudRain size={13} />
-                  <span>악천후 안심 경로 (눈·비를 피할 수 있는 지붕 길·지하 통로·지하철 출입구 경유)</span>
+                  <span>{t('dash.badge.rain')}</span>
                 </span>
               )}
               {mode === 'night' && (
                 <span className="route-type-badge badge-night">
                   <ShieldCheck size={13} />
-                  <span>야간 안심 추천 경로 (전국 방범 CCTV 안전구역 연계)</span>
+                  <span>{t('dash.badge.night')}</span>
                 </span>
               )}
             </>
@@ -79,11 +82,11 @@ export default function Dashboard({
 
         <div className="dashboard-subtext">
           {travelMode === 'transit'
-            ? '실시간 대중교통 배차 및 정류장 기준 · 첫/마지막 도보 구간은 보행자 맞춤 안내'
+            ? t('dash.sub.transit')
             : isCar
-            ? '자동차 도로 기준 · 소요 시간은 평균 주행 속도로 계산'
-            : `도보 속도 기준: ${walkSpeed}m/분 (약 ${(walkSpeed * 0.06).toFixed(1)}km/h)`}
-          {!isCar && travelMode !== 'transit' && shadeInfo && <div>그림자 계산: {shadeInfo}</div>}
+            ? t('dash.sub.car')
+            : t('dash.sub.foot', { speed: walkSpeed, kmh: (walkSpeed * 0.06).toFixed(1) })}
+          {!isCar && travelMode !== 'transit' && shadeInfo && <div>{t('dash.sub.shadow', { info: shadeInfo })}</div>}
         </div>
       </div>
 
@@ -93,7 +96,7 @@ export default function Dashboard({
         <div className="metric-box">
           <div className="metric-title">
             <Navigation size={12} />
-            <span>총 이동 거리</span>
+            <span>{t('dash.metric.dist')}</span>
           </div>
           <div className="metric-value-wrap">
             <span className="metric-value">{totalDistParts.value}</span>
@@ -101,11 +104,11 @@ export default function Dashboard({
           </div>
           <div className="metric-comparison">
             {distDiff === 0 ? (
-              <span className="comparison-neutral">최단 거리 동일</span>
+              <span className="comparison-neutral">{t('dash.distSame')}</span>
             ) : distDiff > 0 ? (
-              <span className="comparison-warn">+{formatDistance(distDiff)} 안전 우회</span>
+              <span className="comparison-warn">{t('dash.distPlus', { dist: formatDistance(distDiff) })}</span>
             ) : (
-              <span className="comparison-better">{formatDistance(distDiff)} 단축</span>
+              <span className="comparison-better">{t('dash.distMinus', { dist: formatDistance(distDiff) })}</span>
             )}
           </div>
         </div>
@@ -114,7 +117,7 @@ export default function Dashboard({
         <div className="metric-box">
           <div className="metric-title">
             <Clock size={12} />
-            <span>예상 소요 시간</span>
+            <span>{t('dash.metric.time')}</span>
           </div>
           <div className="metric-value-wrap">
             <span className="metric-value">{totalTimeParts.value}</span>
@@ -122,11 +125,11 @@ export default function Dashboard({
           </div>
           <div className="metric-comparison">
             {timeDiff === 0 ? (
-              <span className="comparison-neutral">추가 시간 없음</span>
+              <span className="comparison-neutral">{t('dash.timeSame')}</span>
             ) : timeDiff > 0 ? (
-              <span className="comparison-warn">+{formatDuration(timeDiff)} 우회 소요</span>
+              <span className="comparison-warn">{t('dash.timePlus', { dur: formatDuration(timeDiff, lang) })}</span>
             ) : (
-              <span className="comparison-better">{formatDuration(Math.abs(timeDiff))} 절약</span>
+              <span className="comparison-better">{t('dash.timeMinus', { dur: formatDuration(Math.abs(timeDiff), lang) })}</span>
             )}
           </div>
         </div>
@@ -137,7 +140,7 @@ export default function Dashboard({
           <div className={`metric-box ${(recommendedRoute.rainCoveredDistance ?? 0) > 0 ? 'green' : 'amber'}`}>
             <div className="metric-title">
               <CloudRain size={12} />
-              <span>눈·비를 피할 수 있는 길</span>
+              <span>{t('dash.metric.rain')}</span>
             </div>
             <div className="metric-value-wrap">
               <span className="metric-value">{Math.round(recommendedRoute.rainCoveredDistance ?? 0)}</span>
@@ -146,8 +149,8 @@ export default function Dashboard({
             <div className="metric-comparison">
               <span className="comparison-neutral">
                 {(recommendedRoute.rainCoveredDistance ?? 0) > 0
-                  ? `나머지 ${formatDistance(recommendedRoute.rainExposedDistance ?? 0)}는 눈·비에 노출`
-                  : '눈·비를 피할 수 있는 구간이 없어요'}
+                  ? t('dash.rainRest', { dist: formatDistance(recommendedRoute.rainExposedDistance ?? 0) })
+                  : t('dash.rainNone')}
               </span>
             </div>
           </div>
@@ -155,13 +158,13 @@ export default function Dashboard({
         <div className={`metric-box ${isNight ? '' : (recommendedRoute.shadeRatio >= 60 ? 'green' : 'amber')}`}>
           <div className="metric-title">
             <SunMedium size={12} className={isNight ? 'metric-icon-muted' : 'metric-icon-sun'} />
-            <span>그늘 보행 비율</span>
+            <span>{t('dash.metric.shade')}</span>
           </div>
           <div className="metric-value-wrap">
             {isNight ? (
               <>
                 <span className="metric-value" style={{ color: 'var(--text-muted)', fontSize: '1.25rem' }}>-</span>
-                <span className="metric-unit" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>일몰 후</span>
+                <span className="metric-unit" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('dash.afterSunset')}</span>
               </>
             ) : (
               <>
@@ -173,15 +176,15 @@ export default function Dashboard({
           <div className="metric-comparison">
             {isNight ? (
               <span className="comparison-neutral">
-                야간에는 햇빛 직사광선이 없습니다
+                {t('dash.nightNoSun')}
               </span>
             ) : mode === 'shade' && shadeDiff > 0 ? (
               <span className="comparison-better">
-                <TrendingUp size={11} style={{ display: 'inline' }} /> +{shadeDiff}% 그늘 증가 (땡볕 {formatDistance(recommendedRoute.exposedDistance)} 최소화)
+                <TrendingUp size={11} style={{ display: 'inline' }} /> {t('dash.shadeGain', { diff: shadeDiff, dist: formatDistance(recommendedRoute.exposedDistance) })}
               </span>
             ) : (
               <span className="comparison-neutral">
-                땡볕 노출 {formatDistance(recommendedRoute.exposedDistance)}
+                {t('dash.sunExposure', { dist: formatDistance(recommendedRoute.exposedDistance) })}
               </span>
             )}
           </div>
@@ -192,20 +195,20 @@ export default function Dashboard({
         <div className={`metric-box ${recommendedRoute.cctvCount > 0 ? 'green' : 'amber'}`}>
           <div className="metric-title">
             <Video size={12} />
-            <span>경로상 방범 CCTV</span>
+            <span>{t('dash.metric.cctv')}</span>
           </div>
           <div className="metric-value-wrap">
             <span className="metric-value">{recommendedRoute.cctvCount}</span>
-            <span className="metric-unit">대</span>
+            {t('unit.countUnits') && <span className="metric-unit">{t('unit.countUnits')}</span>}
           </div>
           <div className="metric-comparison">
             {mode === 'night' && cctvDiff > 0 ? (
               <span className="comparison-better">
-                <TrendingUp size={11} style={{ display: 'inline' }} /> +{cctvDiff}대 추가 안전 확보
+                <TrendingUp size={11} style={{ display: 'inline' }} /> {t('dash.cctvGain', { diff: cctvDiff })}
               </span>
             ) : (
               <span className="comparison-neutral">
-                {recommendedRoute.cctvCount > 0 ? '실시간 공공 CCTV 연계' : 'CCTV 미탐지 구간'}
+                {recommendedRoute.cctvCount > 0 ? t('dash.cctvPublic') : t('dash.cctvNone')}
               </span>
             )}
           </div>
@@ -228,14 +231,18 @@ export default function Dashboard({
             )}
             <span>
               {mode === 'shade'
-                ? `☀️ 그늘 ${formatDistance(recommendedRoute.shadedDistance)}${recommendedRoute.shadeRatio != null ? ` (${recommendedRoute.shadeRatio}%)` : ''}`
+                ? `${t('dash.banner.shade', { dist: formatDistance(recommendedRoute.shadedDistance) })}${recommendedRoute.shadeRatio != null ? ` (${recommendedRoute.shadeRatio}%)` : ''}`
                 : mode === 'rain'
-                ? `☂️ ${(recommendedRoute.rainCoveredDistance ?? 0) > 0 ? `눈·비를 피할 수 있는 길 ${formatDistance(recommendedRoute.rainCoveredDistance)} 포함` : '눈·비를 피할 수 있는 구간이 없어요'} · 노출 ${formatDistance(recommendedRoute.rainExposedDistance ?? 0)}${recommendedRoute.undergroundDistance ? ` · 지하 통로 ${formatDistance(recommendedRoute.undergroundDistance)} 포함` : ''}`
+                ? `☂️ ${(recommendedRoute.rainCoveredDistance ?? 0) > 0 ? t('dash.banner.rainCovered', { dist: formatDistance(recommendedRoute.rainCoveredDistance) }) : t('dash.banner.rainNone')} · ${t('dash.banner.rainExposed', { dist: formatDistance(recommendedRoute.rainExposedDistance ?? 0) })}${recommendedRoute.undergroundDistance ? ` · ${t('dash.banner.rainUnderground', { dist: formatDistance(recommendedRoute.undergroundDistance) })}` : ''}`
                 : mode === 'night'
-                ? `🌙 CCTV ${recommendedRoute.cctvCount}대 · 가로등 ${recommendedRoute.streetlightCount || 0}개 · 조명 ${recommendedRoute.lightCoverageRatio || 85}%`
+                ? t('dash.banner.night', {
+                    cctv: recommendedRoute.cctvCount,
+                    lights: recommendedRoute.streetlightCount || 0,
+                    ratio: recommendedRoute.lightCoverageRatio || 85
+                  })
                 : isCar
-                ? '🚗 차량 기준 경로'
-                : '🧭 가장 짧은 길'}
+                ? t('dash.banner.car')
+                : t('dash.banner.standard')}
             </span>
           </div>
         </div>

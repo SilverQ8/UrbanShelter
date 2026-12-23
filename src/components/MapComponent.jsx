@@ -10,7 +10,8 @@ import { normalizeFacilityDataset } from '../utils/geoConverter';
 import { searchKakaoBuildings, fetchKakaoBuildingDetail, getInstantLocalBuildings } from '../services/kakaoService';
 import { getTransitArrivalInfo } from '../services/transitService';
 import { findRefugesNearRoute } from '../services/rainService';
-import { POI_CATEGORIES } from '../data/poiCategories';
+import { POI_CATEGORIES, getPoiCategoryLabel } from '../data/poiCategories';
+import { useLanguage } from '../contexts/LanguageContext';
 import WeatherParticles from './WeatherParticles';
 import rawFallbackCctvs from '../data/cctvRealData.json';
 import rawFallbackStreetlights from '../data/streetlightRealData.json';
@@ -54,6 +55,7 @@ export default function MapComponent({
   navHeading = 0,
   weather = null
 }) {
+  const { lang, t } = useLanguage();
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const basemapRef = useRef(null);
@@ -284,19 +286,21 @@ export default function MapComponent({
 
     const height = bld.height || 18;
     const floorText = bld.groundFloors
-      ? `지상 ${bld.groundFloors}층 (공식 표제부)`
-      : `~${Math.max(1, Math.round(height / 3.2))}층${bld.heightSource === 'estimate' ? ' (추정)' : ''}`;
+      ? t('map.building.floorsOfficial', { fl: bld.groundFloors })
+      : bld.heightSource === 'estimate'
+      ? t('map.building.floorsEstimate', { fl: Math.max(1, Math.round(height / 3.2)) })
+      : t('map.building.floorsApprox', { fl: Math.max(1, Math.round(height / 3.2)) });
 
     const initialTitle = (bld.name && bld.name !== '건물' && !bld.name.startsWith('osm_')
       ? bld.name
-      : '도심 건축물').replace(/[\uFFFD\uFFFE\uFEFF]/g, '').trim();
+      : t('map.building.defaultName')).replace(/[\uFFFD\uFFFE\uFEFF]/g, '').trim();
 
     const renderHtml = (detail, loading = false) => {
       const title = detail?.name || initialTitle;
       const officialName = detail?.officialBuildingName && detail.officialBuildingName !== title
         ? detail.officialBuildingName
         : '';
-      const category = detail?.category || bld.category || (bld.height ? `건물 · 높이 ${height}m` : '도심 시설');
+      const category = detail?.category || bld.category || (bld.height ? t('map.building.heightCat', { h: height }) : t('map.building.defaultCat'));
       const road = detail?.roadAddress || bld.address || '';
       const jibun = detail?.jibunAddress || '';
       const zoneNo = detail?.zoneNo || '';
@@ -306,7 +310,11 @@ export default function MapComponent({
       const underFlrs = detail?.undergroundFloors;
       const bHeight = detail?.buildingHeight || height;
       const flrBadge = groundFlrs
-        ? `지상 ${groundFlrs}층${underFlrs ? ` · 지하 ${underFlrs}층` : ''} (${bHeight}m)`
+        ? t('map.building.floorsBadge', {
+            g: groundFlrs,
+            under: underFlrs ? t('map.building.floorsUnder', { u: underFlrs }) : '',
+            h: bHeight
+          })
         : (bld.height ? floorText : '');
 
       const roadviewUrl = detail?.roadviewUrl || `https://map.kakao.com/link/roadview/${centerLat},${centerLng}`;
@@ -316,7 +324,7 @@ export default function MapComponent({
         <div class="kakao-card-popup" id="card-${popupId}">
           <!-- Kakao Header: Title + Circular Arrow Link -->
           <div class="kakao-card-header">
-            <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-title-link" title="카카오맵에서 상세보기">
+            <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-title-link" title="${t('map.building.kakaoTitle')}">
               <span class="kakao-title-text">${title}</span>
               <span class="kakao-circle-arrow">
                 <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -344,53 +352,53 @@ export default function MapComponent({
             ${loading ? `
               <div class="kakao-loading-row">
                 <span class="kakao-spinner"></span>
-                <span>실시간 공식 건물 정보 및 주소 조회 중...</span>
+                <span>${t('map.building.loading2d')}</span>
               </div>
             ` : `
               ${road ? `
                 <div class="kakao-road-line">
-                  📍 ${road} ${zoneNo ? `<span class="kakao-zone-no">(우 ${zoneNo})</span>` : ''}
+                  📍 ${road} ${zoneNo ? `<span class="kakao-zone-no">${t('map.building.zone', { zone: zoneNo })}</span>` : ''}
                 </div>
               ` : ''}
               ${jibun ? `
                 <div class="kakao-jibun-line">
-                  <span class="kakao-jibun-addr">(지번) ${jibun}</span>
+                  <span class="kakao-jibun-addr">${t('map.building.jibun', { jibun })}</span>
                 </div>
               ` : ''}
               ${phone ? `
                 <div class="kakao-phone-line">
-                  <a href="tel:${phone}" class="kakao-phone-link" title="전화 걸기">
+                  <a href="tel:${phone}" class="kakao-phone-link" title="${t('map.building.callTitle')}">
                     <span class="kakao-phone-icon">📞</span>
                     <span class="kakao-phone-num">${phone}</span>
                   </a>
                 </div>
               ` : ''}
               ${!road && !jibun ? `
-                <div class="kakao-coord-line">위치: ${centerLat.toFixed(5)}, ${centerLng.toFixed(5)}</div>
+                <div class="kakao-coord-line">${t('map.building.coords', { lat: centerLat.toFixed(5), lng: centerLng.toFixed(5) })}</div>
               ` : ''}
             `}
           </div>
 
           <!-- Sub Links: 상세보기 | 로드뷰 | 주소 복사 -->
           <div class="kakao-sublinks-bar">
-            <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">상세보기</a>
+            <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">${t('map.building.details')}</a>
             <span class="kakao-sublink-div">|</span>
-            <a href="${roadviewUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">로드뷰</a>
+            <a href="${roadviewUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">${t('map.building.roadview')}</a>
             <span class="kakao-sublink-div">|</span>
-            <button id="btn-copy-${popupId}" class="kakao-sublink-btn">주소 복사</button>
+            <button id="btn-copy-${popupId}" class="kakao-sublink-btn">${t('map.building.copyAddr')}</button>
           </div>
 
           <!-- Action Footer: [출발지로] & [도착지 길찾기] -->
           <div class="kakao-footer-actions">
-            <button id="btn-start-${popupId}" class="kakao-action-start" title="출발지로 설정">
-              <span>출발지로</span>
+            <button id="btn-start-${popupId}" class="kakao-action-start" title="${t('map.building.setStartTitle')}">
+              <span>${t('map.building.setStart')}</span>
             </button>
-            <button id="btn-target-${popupId}" class="kakao-action-directions" title="도착지로 설정하고 길찾기">
+            <button id="btn-target-${popupId}" class="kakao-action-directions" title="${t('map.building.directionsTitle')}">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19"></line>
                 <line x1="5" y1="12" x2="19" y2="12"></line>
               </svg>
-              <span>길찾기</span>
+              <span>${t('map.building.directions')}</span>
             </button>
           </div>
         </div>
@@ -432,10 +440,10 @@ export default function MapComponent({
           const textToCopy = detail?.roadAddress || detail?.jibunAddress || currentTitle || '';
           if (navigator.clipboard && textToCopy) {
             navigator.clipboard.writeText(textToCopy);
-            copyBtn.innerText = '복사됨 ✓';
+            copyBtn.innerText = t('map.building.copied');
             setTimeout(() => {
               const el = document.getElementById(`btn-copy-${popupId}`);
-              if (el) el.innerText = '주소 복사';
+              if (el) el.innerText = t('map.building.copyAddr');
             }, 2000);
           }
         };
@@ -469,7 +477,7 @@ export default function MapComponent({
     const map = mapInstanceRef.current;
     if (!map) return;
 
-    const arrivalInfo = getTransitArrivalInfo(poi);
+    const arrivalInfo = getTransitArrivalInfo(poi, lang);
     if (!arrivalInfo) return;
 
     const popupId = `transit-pop-${Date.now()}`;
@@ -487,7 +495,7 @@ export default function MapComponent({
                   <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.73rem;">
                     <span style="color: #f8fafc; font-weight: 600;">🚇 ${tr.dest}</span>
                     <div style="display: flex; align-items: center; gap: 5px;">
-                      <span style="color: ${tr.min === '곧 도착' ? '#ef4444' : '#38bdf8'}; font-weight: 700;">${tr.min}</span>
+                      <span style="color: ${tr.isSoon ? '#ef4444' : '#38bdf8'}; font-weight: 700;">${tr.min}</span>
                       <span style="font-size: 0.66rem; color: #94a3b8; background: rgba(255,255,255,0.08); padding: 1px 4px; border-radius: 3px;">${tr.status}</span>
                     </div>
                   </div>
@@ -508,9 +516,9 @@ export default function MapComponent({
                 <span style="color: #94a3b8; font-size: 0.66rem;">${b.type}</span>
               </div>
               <div style="display: flex; align-items: center; gap: 5px;">
-                <span style="color: ${b.minText === '곧 도착' ? '#ef4444' : '#38bdf8'}; font-weight: 700;">${b.minText}</span>
+                <span style="color: ${b.isSoon ? '#ef4444' : '#38bdf8'}; font-weight: 700;">${b.minText}</span>
                 <span style="font-size: 0.66rem; color: #64748b;">(${b.remStops})</span>
-                <span style="font-size: 0.65rem; color: ${b.crowd === '여유' ? '#10b981' : (b.crowd === '보통' ? '#f59e0b' : '#ef4444')};">${b.crowd}</span>
+                <span style="font-size: 0.65rem; color: ${b.crowdLevel === 'low' ? '#10b981' : (b.crowdLevel === 'mid' ? '#f59e0b' : '#ef4444')};">${b.crowd}</span>
               </div>
             </div>
           `).join('')}
@@ -523,9 +531,9 @@ export default function MapComponent({
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
           <div style="display: inline-flex; align-items: center; gap: 4px; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.3); padding: 2px 7px; border-radius: 10px; font-size: 0.66rem; color: #10b981; font-weight: 700;">
             <span style="width: 5px; height: 5px; border-radius: 50%; background: #10b981; display: inline-block;"></span>
-            실시간 도착 정보
+            ${t('map.transit.liveBadge')}
           </div>
-          ${arrivalInfo.arsId ? `<span style="font-size: 0.68rem; color: #94a3b8;">정류소ID: ${arrivalInfo.arsId}</span>` : ''}
+          ${arrivalInfo.arsId ? `<span style="font-size: 0.68rem; color: #94a3b8;">${t('map.transit.arsId', { id: arrivalInfo.arsId })}</span>` : ''}
           ${arrivalInfo.line ? `<span style="font-size: 0.70rem; color: ${arrivalInfo.lineColor}; font-weight: 700;">${arrivalInfo.line}</span>` : ''}
         </div>
 
@@ -537,10 +545,10 @@ export default function MapComponent({
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.1);">
           <button id="btn-start-${popupId}" style="background: #10b981; color: #ffffff; border: none; padding: 6px; border-radius: 6px; font-size: 0.73rem; font-weight: 700; cursor: pointer; transition: opacity 0.15s ease;">
-            출발지로 설정 (A)
+            ${t('map.transit.setStartBtn')}
           </button>
           <button id="btn-target-${popupId}" style="background: #f43f5e; color: #ffffff; border: none; padding: 6px; border-radius: 6px; font-size: 0.73rem; font-weight: 700; cursor: pointer; transition: opacity 0.15s ease;">
-            도착지로 설정 (B)
+            ${t('map.transit.setTargetBtn')}
           </button>
         </div>
       </div>
@@ -595,7 +603,8 @@ export default function MapComponent({
 
     for (const p of pois) {
       if (!poiSelected[p.category]) continue;
-      const catInfo = catMap.get(p.category) || { emoji: '📍', color: '#38bdf8', label: '장소' };
+      const catInfo = catMap.get(p.category) || { emoji: '📍', color: '#38bdf8', label: t('poi.cat.place') };
+      const catLabel = catMap.has(p.category) ? getPoiCategoryLabel(p.category, lang) : t('poi.cat.place');
 
       const isSubway = p.category === 'subway';
       const markerSize = isSubway ? 30 : 28;
@@ -611,11 +620,11 @@ export default function MapComponent({
       });
 
       const marker = L.marker([p.lat, p.lng], { icon: poiIcon });
-      const placeName = p.name || catInfo.label;
+      const placeName = p.name || catLabel;
 
       const tooltipText = isSubway
-        ? `<strong>${catInfo.emoji} ${placeName}</strong><br/><span style="color:#a78bfa; font-size:11px; font-weight:700;">지하철역${p.entranceCount > 1 ? ` · ${p.entranceCount}개 출구 연결` : ''}</span>`
-        : `<strong>${catInfo.emoji} ${placeName}</strong><br/><span style="color:${catInfo.color}; font-size:11px; font-weight:700;">${catInfo.label}</span>`;
+        ? `<strong>${catInfo.emoji} ${placeName}</strong><br/><span style="color:#a78bfa; font-size:11px; font-weight:700;">${p.entranceCount > 1 ? t('map.poi.subwayEntrances', { count: p.entranceCount }) : t('map.poi.subway')}</span>`
+        : `<strong>${catInfo.emoji} ${placeName}</strong><br/><span style="color:${catInfo.color}; font-size:11px; font-weight:700;">${catLabel}</span>`;
 
       marker.bindTooltip(tooltipText, {
         className: 'route-tooltip-custom',
@@ -630,7 +639,7 @@ export default function MapComponent({
           openBuildingDetailPopup({
             id: p.id,
             name: placeName,
-            category: catInfo.label,
+            category: catLabel,
             lat: p.lat,
             lng: p.lng
           }, [p.lat, p.lng]);
@@ -639,7 +648,7 @@ export default function MapComponent({
 
       poiLayer.addLayer(marker);
     }
-  }, [pois, poiSelected, setStartPoint, setTargetPoint]);
+  }, [pois, poiSelected, setStartPoint, setTargetPoint, lang]);
 
   // 2-1. 건물 높이 배지 및 폴리곤은 지도에 표기하지 않음 (그늘 분석용으로만 백그라운드 활용)
   useEffect(() => {
@@ -785,7 +794,7 @@ export default function MapComponent({
       if (debounceTimer) clearTimeout(debounceTimer);
       map.off('moveend zoomend', handleMove);
     };
-  }, [layers.buildings, layers.buildingInfo, buildings, setStartPoint, setTargetPoint]);
+  }, [layers.buildings, layers.buildingInfo, buildings, setStartPoint, setTargetPoint, lang]);
 
 
   // 3. Render Roadside Trees & Dynamic Canopy Shadows (Zoom-dependent, consistent with CCTV & Streetlights)
@@ -841,10 +850,10 @@ export default function MapComponent({
       const dLat = (treeShadowDist * Math.cos(shadowRad)) / 111320;
       const dLng = (treeShadowDist * Math.sin(shadowRad)) / (111320 * Math.cos(35.161 * Math.PI / 180));
 
-      for (const t of visibleTrees) {
+      for (const tr of visibleTrees) {
         if (zoom >= 16 && sunPos && sunPos.isDaylight) {
-          const shadowCircle = L.circle([t.lat + dLat, t.lng + dLng], {
-            radius: t.radius || 4.5,
+          const shadowCircle = L.circle([tr.lat + dLat, tr.lng + dLng], {
+            radius: tr.radius || 4.5,
             color: 'transparent',
             weight: 0,
             fillColor: '#022c22',
@@ -863,8 +872,14 @@ export default function MapComponent({
           iconAnchor: [size / 2, size / 2]
         });
 
-        const marker = L.marker([t.lat, t.lng], { icon: treeIcon });
-        marker.bindTooltip(`🌳 ${t.name || '가로수 그늘 캐노피'} (반경 ${(t.radius || 4.5).toFixed(1)}m)`, { className: 'route-tooltip-custom' });
+        const marker = L.marker([tr.lat, tr.lng], { icon: treeIcon });
+        marker.bindTooltip(
+          t('map.tree.tooltip', {
+            name: tr.name || t('map.tree.default'),
+            radius: (tr.radius || 4.5).toFixed(1)
+          }),
+          { className: 'route-tooltip-custom' }
+        );
         treeLayer.addLayer(marker);
       }
     };
@@ -875,7 +890,7 @@ export default function MapComponent({
     return () => {
       map.off('moveend zoomend', renderTrees);
     };
-  }, [layers.trees, sunPos, trees]);
+  }, [layers.trees, sunPos, trees, lang]);
 
   // 4. Dynamic CCTV Viewport Rendering (Instant Local Render + Non-blocking Background Sync)
   useEffect(() => {
@@ -925,9 +940,9 @@ export default function MapComponent({
 
       for (const cam of prioritizedCctvs) {
         const tooltipContent = `
-          <strong>📹 방범 CCTV</strong><br/>
-          <span style="color:#38bdf8; font-weight:700;">감시범위: 반경 ${cam.radius || 20}m</span><br/>
-          <span style="color:#94a3b8; font-size:11px;">관할: ${cam.manager || '관할 지자체'}</span>
+          <strong>${t('map.cctv.title')}</strong><br/>
+          <span style="color:#38bdf8; font-weight:700;">${t('map.cctv.range', { radius: cam.radius || 20 })}</span><br/>
+          <span style="color:#94a3b8; font-size:11px;">${t('map.cctv.manager', { manager: cam.manager || t('map.cctv.defaultManager') })}</span>
         `;
 
         const circle = L.circle([cam.lat, cam.lng], {
@@ -1044,7 +1059,7 @@ export default function MapComponent({
       if (abortController) abortController.abort();
       map.off('moveend zoomend', renderVisibleCctvs);
     };
-  }, [layers.cctv]);
+  }, [layers.cctv, lang]);
 
   // 5. Dynamic Streetlight Viewport Rendering (Instant Local Render + Non-blocking Background Sync)
   useEffect(() => {
@@ -1057,7 +1072,7 @@ export default function MapComponent({
 
     const drawStreetlightItems = (items, zoom, center, currentBounds) => {
       const visibleStreetlights = items.filter(light =>
-        light.lat && light.lng && currentBounds.contains([light.lat, light.lng])
+        light.lat && light.lng && currentBounds.contains([light.lat, light.lng]) && !light.id?.startsWith('SL_ROAD_')
       );
 
       visibleStreetlights.sort((a, b) => {
@@ -1094,9 +1109,9 @@ export default function MapComponent({
 
       for (const light of prioritizedLights) {
         const tooltipContent = `
-          <strong>💡 안심 가로등</strong><br/>
-          <span style="color:#fbbf24; font-weight:700;">조명범위: 반경 ${light.radius || 15}m</span><br/>
-          <span style="color:#94a3b8; font-size:11px;">관할: ${light.manager || '관할 지자체'}</span>
+          <strong>${t('map.light.title')}</strong><br/>
+          <span style="color:#fbbf24; font-weight:700;">${t('map.light.range', { radius: light.radius || 15 })}</span><br/>
+          <span style="color:#94a3b8; font-size:11px;">${t('map.cctv.manager', { manager: light.manager || t('map.cctv.defaultManager') })}</span>
         `;
 
         const circle = L.circle([light.lat, light.lng], {
@@ -1188,7 +1203,7 @@ export default function MapComponent({
           const rawLights = data.streetlights || [];
           if (rawLights.length === 0) return;
 
-          const items = normalizeFacilityDataset(rawLights);
+          const items = normalizeFacilityDataset(rawLights).filter(s => !s.id?.startsWith('SL_ROAD_'));
           const mergedMap = new Map();
           for (const ls of localMatches) mergedMap.set(ls.id, ls);
           for (const rs of items) {
@@ -1213,7 +1228,7 @@ export default function MapComponent({
       if (abortController) abortController.abort();
       map.off('moveend zoomend', renderVisibleStreetlights);
     };
-  }, [layers.streetlight]);
+  }, [layers.streetlight, lang]);
 
   // 눈·비 대피 지점: 악천후 안심 경로일 때 경로 150m 안의 스마트 쉘터·지하철 출입구·승강장 지붕을 표시 (설정에서 ON/OFF)
   useEffect(() => {
@@ -1223,9 +1238,9 @@ export default function MapComponent({
     if (!layers.refuge || mode !== 'rain' || travelMode === 'car') return;
 
     const STYLE = {
-      smart: { emoji: '☂️', size: 30, border: '#2563eb', label: '스마트 버스쉘터 (냉난방 실내)' },
-      subway: { emoji: '🚇', size: 24, border: '#0ea5e9', label: '지하철 출입구' },
-      bus: { emoji: '🚌', size: 24, border: '#64748b', label: '버스 승강장 지붕' }
+      smart: { emoji: '☂️', size: 30, border: '#2563eb', label: t('map.refuge.smart') },
+      subway: { emoji: '🚇', size: 24, border: '#0ea5e9', label: t('map.refuge.subway') },
+      bus: { emoji: '🚌', size: 24, border: '#64748b', label: t('map.refuge.bus') }
     };
     for (const r of findRefugesNearRoute(recommendedRoute?.latlngs)) {
       const s = STYLE[r.kind];
@@ -1236,12 +1251,12 @@ export default function MapComponent({
       });
       const marker = L.marker([r.lat, r.lng], { icon, zIndexOffset: r.kind === 'smart' ? 500 : 0 });
       marker.bindTooltip(
-        `<strong>${s.emoji} ${r.name || s.label}</strong><br/>${r.name ? `${s.label}<br/>` : ''}${r.detail ? `${r.detail}<br/>` : ''}<span style="opacity:.8">경로에서 약 ${r.offset}m</span>`,
+        `<strong>${s.emoji} ${r.name || s.label}</strong><br/>${r.name ? `${s.label}<br/>` : ''}${r.detail ? `${r.detail}<br/>` : ''}<span style="opacity:.8">${t('map.refuge.offset', { m: r.offset })}</span>`,
         { className: 'route-tooltip-custom' }
       );
       layer.addLayer(marker);
     }
-  }, [layers.refuge, mode, travelMode, recommendedRoute]);
+  }, [layers.refuge, mode, travelMode, recommendedRoute, lang]);
 
   // 2. Render Pedestrian Route with High-contrast Shade vs Sun Differentiation
   useEffect(() => {
@@ -1276,7 +1291,7 @@ export default function MapComponent({
           lineJoin: 'round'
         });
         standardPoly.bindTooltip(
-          `<strong>${travelMode === 'car' ? '차량 기준 경로' : '가장 짧은 도보 경로'}</strong><br/>거리: ${formatDistance(standardRoute.totalDistance)} | 소요: ${formatDuration(standardRoute.estimatedMinutes)}${travelMode === 'car' || standardRoute.shadeRatio == null ? '' : `<br/>그늘 비율: ${standardRoute.shadeRatio}%`}`,
+          `<strong>${travelMode === 'car' ? t('map.route.car') : t('map.route.shortest')}</strong><br/>${t('map.route.distTime', { dist: formatDistance(standardRoute.totalDistance), dur: formatDuration(standardRoute.estimatedMinutes, lang) })}${travelMode === 'car' || standardRoute.shadeRatio == null ? '' : `<br/>${t('map.route.shadeRatio', { ratio: standardRoute.shadeRatio })}`}`,
           { className: 'route-tooltip-custom', sticky: true }
         );
         routeLayer.addLayer(standardPoly);
@@ -1288,7 +1303,7 @@ export default function MapComponent({
           lineCap: 'round',
           lineJoin: 'round'
         });
-        standardPoly.bindTooltip(`${travelMode === 'car' ? '차량 기준 경로' : '가장 짧은 도보 경로'} (${formatDistance(standardRoute.totalDistance)})`, { className: 'route-tooltip-custom' });
+        standardPoly.bindTooltip(`${travelMode === 'car' ? t('map.route.car') : t('map.route.shortest')} (${formatDistance(standardRoute.totalDistance)})`, { className: 'route-tooltip-custom' });
         routeLayer.addLayer(standardPoly);
       }
     }
@@ -1327,9 +1342,9 @@ export default function MapComponent({
               lineJoin: 'round'
             });
             mainPoly.bindTooltip(
-              `<strong>🌿 시원한 그늘 도보 구간</strong><br/>` +
-              `건물 및 수목 그늘 차폐 · 체감온도 저감<br/>` +
-              (recommendedRoute.shadeRatio != null ? `<span style="color:#34d399; font-weight:700;">전체 경로 그늘율: ${recommendedRoute.shadeRatio}% (${formatDistance(recommendedRoute.shadedDistance)})</span>` : ''),
+              `<strong>${t('map.route.shadedTitle')}</strong><br/>` +
+              `${t('map.route.shadedSub')}<br/>` +
+              (recommendedRoute.shadeRatio != null ? `<span style="color:#34d399; font-weight:700;">${t('map.route.shadedTotal', { ratio: recommendedRoute.shadeRatio, dist: formatDistance(recommendedRoute.shadedDistance) })}</span>` : ''),
               { className: 'route-tooltip-custom', sticky: true }
             );
             routeLayer.addLayer(mainPoly);
@@ -1352,9 +1367,9 @@ export default function MapComponent({
               lineJoin: 'round'
             });
             mainPoly.bindTooltip(
-              `<strong>☀️ 직사광선 노출 구간 (땡볕)</strong><br/>` +
-              `자외선 주의 · 양산/선글라스 착용 권장<br/>` +
-              `<span style="color:#fbbf24; font-weight:700;">직사광선 노출 거리: ${formatDistance(recommendedRoute.exposedDistance)}</span>`,
+              `<strong>${t('map.route.sunTitle')}</strong><br/>` +
+              `${t('map.route.sunSub')}<br/>` +
+              `<span style="color:#fbbf24; font-weight:700;">${t('map.route.sunDist', { dist: formatDistance(recommendedRoute.exposedDistance) })}</span>`,
               { className: 'route-tooltip-custom', sticky: true }
             );
             routeLayer.addLayer(mainPoly);
@@ -1380,7 +1395,7 @@ export default function MapComponent({
         });
 
         mainPoly.bindTooltip(
-          `<strong>야간 안심 추천 경로 (방범 CCTV 안전구역 연계)</strong><br/>거리: ${formatDistance(recommendedRoute.totalDistance)} | 소요: ${formatDuration(recommendedRoute.estimatedMinutes)}`,
+          `<strong>${t('map.route.nightTitle')}</strong><br/>${t('map.route.distTime', { dist: formatDistance(recommendedRoute.totalDistance), dur: formatDuration(recommendedRoute.estimatedMinutes, lang) })}`,
           { className: 'route-tooltip-custom', sticky: true }
         );
         routeLayer.addLayer(mainPoly);
@@ -1397,8 +1412,8 @@ export default function MapComponent({
           });
           poly.bindTooltip(
             seg.covered
-              ? `<strong>☂️ 눈·비를 피할 수 있는 구간</strong>`
-              : `<strong>눈·비 노출 구간</strong><br/>피할 수 있는 길 ${formatDistance(recommendedRoute.rainCoveredDistance ?? 0)} · 노출 ${formatDistance(recommendedRoute.rainExposedDistance)}`,
+              ? `<strong>${t('map.route.rainCovered')}</strong>`
+              : `<strong>${t('map.route.rainExposed')}</strong><br/>${t('map.route.rainStats', { covered: formatDistance(recommendedRoute.rainCoveredDistance ?? 0), exposed: formatDistance(recommendedRoute.rainExposedDistance) })}`,
             { className: 'route-tooltip-custom', sticky: true }
           );
           routeLayer.addLayer(poly);
@@ -1420,7 +1435,7 @@ export default function MapComponent({
             opacity: 0.9,
             lineCap: 'round'
           });
-          walkPoly.bindTooltip(`👣 도보 (${leg.sectionMinutes}분 · ${formatDistance(leg.distance)})`, { className: 'route-tooltip-custom', sticky: true });
+          walkPoly.bindTooltip(t('map.transit.walkTooltip', { min: leg.sectionMinutes, dist: formatDistance(leg.distance) }), { className: 'route-tooltip-custom', sticky: true });
           routeLayer.addLayer(walkPoly);
         } else {
           // Transit Vehicle Section (Bus or Subway)
@@ -1441,7 +1456,7 @@ export default function MapComponent({
             lineJoin: 'round'
           });
           const iconPrefix = leg.mode === 'SUBWAY' ? '🚇' : '🚌';
-          mainPoly.bindTooltip(`<strong>${iconPrefix} ${leg.routeName}</strong><br/>${leg.startName} ➔ ${leg.endName} (${leg.sectionMinutes}분)`, { className: 'route-tooltip-custom', sticky: true });
+          mainPoly.bindTooltip(`<strong>${iconPrefix} ${leg.routeName}</strong><br/>${leg.startName} ➔ ${leg.endName} (${formatDuration(leg.sectionMinutes, lang)})`, { className: 'route-tooltip-custom', sticky: true });
           routeLayer.addLayer(mainPoly);
 
           // Draw Station / Stop markers along transit leg
@@ -1454,7 +1469,7 @@ export default function MapComponent({
                 iconAnchor: [5, 5]
               });
               const stMarker = L.marker([st.lat, st.lng], { icon: stIcon });
-              stMarker.bindTooltip(`<strong>${iconPrefix} ${st.name}</strong><br/><span style="color:#38bdf8; font-size:10px;">터치하여 실시간 도착 시간 확인</span>`, { className: 'route-tooltip-custom' });
+              stMarker.bindTooltip(`<strong>${iconPrefix} ${st.name}</strong><br/><span style="color:#38bdf8; font-size:10px;">${t('map.transit.touchHint')}</span>`, { className: 'route-tooltip-custom' });
               stMarker.on('click', () => {
                 openTransitArrivalPopup({ name: st.name, category: leg.mode === 'SUBWAY' ? 'subway' : 'bus' }, [st.lat, st.lng]);
               });
@@ -1464,7 +1479,7 @@ export default function MapComponent({
         }
       }
     }
-  }, [mode, recommendedRoute, standardRoute, transitRoute, mapTheme, travelMode]);
+  }, [mode, recommendedRoute, standardRoute, transitRoute, mapTheme, travelMode, lang]);
 
 
   // 3-0. 길안내(내비게이션) 활성화 시 사용자 위치 중심 자동 추적 안내
@@ -1508,7 +1523,7 @@ export default function MapComponent({
         icon: navIcon,
         zIndexOffset: 1200
       });
-      navMarker.bindTooltip('<strong>🧭 내비게이션 안내 중</strong>', { className: 'route-tooltip-custom' });
+      navMarker.bindTooltip(`<strong>${t('map.marker.nav')}</strong>`, { className: 'route-tooltip-custom' });
       markLayer.addLayer(navMarker);
     }
 
@@ -1526,14 +1541,14 @@ export default function MapComponent({
         iconAnchor: [15, 15]
       });
       const gpsMarker = L.marker([userGps.lat, userGps.lng], { icon: gpsIcon });
-      gpsMarker.bindTooltip('<strong>📍 내 현재 위치 (GPS)</strong>', { className: 'route-tooltip-custom' });
+      gpsMarker.bindTooltip(`<strong>${t('map.marker.gps')}</strong>`, { className: 'route-tooltip-custom' });
       markLayer.addLayer(gpsMarker);
     }
 
     // Start Pin (A - Emerald)
     const sLat = startPoint?.lat ?? NODES[startNodeId]?.lat;
     const sLng = startPoint?.lng ?? NODES[startNodeId]?.lng;
-    const sName = startPoint?.name || startPoint?.roadAddress || NODES[startNodeId]?.roadAddress || '출발지';
+    const sName = startPoint?.name || startPoint?.roadAddress || NODES[startNodeId]?.roadAddress || t('common.start');
 
     if (sLat && sLng) {
       const startIcon = L.divIcon({
@@ -1552,13 +1567,18 @@ export default function MapComponent({
       startMarker.on('dragend', (e) => {
         const { lat, lng } = e.target.getLatLng();
         if (setStartPoint) {
-          setStartPoint({ name: '선택한 위치 (A)', roadAddress: `위도 ${lat.toFixed(4)}, 경도 ${lng.toFixed(4)}`, lat, lng });
+          setStartPoint({
+            name: t('common.pickedStart'),
+            roadAddress: t('common.latLng', { lat: lat.toFixed(4), lng: lng.toFixed(4) }),
+            lat,
+            lng
+          });
         }
         const nearest = findNearestNode(lat, lng);
         if (nearest) setStartNodeId(nearest);
       });
       startMarker.bindTooltip(
-        `<strong>📍 출발지 (A)</strong><br/><span style="color:#34d399; font-weight:700;">${sName}</span>`,
+        `<strong>${t('map.marker.start')}</strong><br/><span style="color:#34d399; font-weight:700;">${sName}</span>`,
         { className: 'route-tooltip-custom' }
       );
       markLayer.addLayer(startMarker);
@@ -1567,7 +1587,7 @@ export default function MapComponent({
     // Target Pin (B - Rose)
     const tLat = targetPoint?.lat ?? NODES[targetNodeId]?.lat;
     const tLng = targetPoint?.lng ?? NODES[targetNodeId]?.lng;
-    const tName = targetPoint?.name || targetPoint?.roadAddress || NODES[targetNodeId]?.roadAddress || '도착지';
+    const tName = targetPoint?.name || targetPoint?.roadAddress || NODES[targetNodeId]?.roadAddress || t('common.target');
 
     if (tLat && tLng) {
       const targetIcon = L.divIcon({
@@ -1586,18 +1606,23 @@ export default function MapComponent({
       targetMarker.on('dragend', (e) => {
         const { lat, lng } = e.target.getLatLng();
         if (setTargetPoint) {
-          setTargetPoint({ name: '선택한 위치 (B)', roadAddress: `위도 ${lat.toFixed(4)}, 경도 ${lng.toFixed(4)}`, lat, lng });
+          setTargetPoint({
+            name: t('common.pickedTarget'),
+            roadAddress: t('common.latLng', { lat: lat.toFixed(4), lng: lng.toFixed(4) }),
+            lat,
+            lng
+          });
         }
         const nearest = findNearestNode(lat, lng);
         if (nearest) setTargetNodeId(nearest);
       });
       targetMarker.bindTooltip(
-        `<strong>📍 도착지 (B)</strong><br/><span style="color:#f43f5e; font-weight:700;">${tName}</span>`,
+        `<strong>${t('map.marker.target')}</strong><br/><span style="color:#f43f5e; font-weight:700;">${tName}</span>`,
         { className: 'route-tooltip-custom' }
       );
       markLayer.addLayer(targetMarker);
     }
-  }, [userGps, startPoint, targetPoint, startNodeId, targetNodeId, setStartPoint, setTargetPoint, setStartNodeId, setTargetNodeId, navigating, navPoint, navHeading]);
+  }, [userGps, startPoint, targetPoint, startNodeId, targetNodeId, setStartPoint, setTargetPoint, setStartNodeId, setTargetNodeId, navigating, navPoint, navHeading, lang]);
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
@@ -1611,15 +1636,15 @@ export default function MapComponent({
       {mode === 'shade' && recommendedRoute?.latlngs?.length > 1 && (
         <div className={`floating-route-shade-legend ${mapTheme === 'light' ? 'theme-light' : 'theme-dark'}`}>
           <div className="shade-legend-title">
-            보행로 일조/그늘 상태 구분
+            {t('map.legend.title')}
           </div>
           <div className="shade-legend-item">
             <span className="shade-legend-bar shade-bar-green"></span>
-            <span className="shade-legend-text shade-text-green">시원한 그늘 구간 (초록)</span>
+            <span className="shade-legend-text shade-text-green">{t('map.legend.shade')}</span>
           </div>
           <div className="shade-legend-item">
             <span className="shade-legend-bar shade-bar-orange"></span>
-            <span className="shade-legend-text shade-text-orange">직사광선 땡볕 구간 (주황)</span>
+            <span className="shade-legend-text shade-text-orange">{t('map.legend.sun')}</span>
           </div>
         </div>
       )}

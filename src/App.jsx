@@ -36,6 +36,7 @@ import PoiPanel from './components/PoiPanel';
 import { fetchPoisForBounds } from './services/poiService';
 import { POI_CATEGORIES } from './data/poiCategories';
 import { fetchTransitRoutes } from './services/transitService';
+import { useLanguage } from './contexts/LanguageContext';
 
 const DEFAULT_START = {
   name: '해운대역 3번 출구',
@@ -52,6 +53,7 @@ const DEFAULT_TARGET = {
 };
 
 export default function App() {
+  const { lang, t } = useLanguage();
   // 이용자 맞춤 설정 (첫 실행 시 선택, 기기에만 저장)
   const [profile, setProfile] = useState(() => loadProfile());
   const [showOnboarding, setShowOnboarding] = useState(() => loadProfile() === null);
@@ -144,7 +146,7 @@ export default function App() {
     };
   }, [weatherLat, weatherLng]);
 
-  const autoDecision = useMemo(() => decideAutoMode(weather, needs), [weather, needs]);
+  const autoDecision = useMemo(() => decideAutoMode(weather, needs, lang), [weather, needs, lang]);
   const mode = isCar ? 'standard' : modeOverride === 'auto' ? autoDecision.mode : modeOverride;
 
   const [startNodeId, setStartNodeId] = useState(null);
@@ -303,12 +305,28 @@ export default function App() {
       let text = '';
       let icon = 'straight';
       if (leg.mode === 'WALK') {
-        text = isStart ? `출발지에서 ${leg.endName}까지 도보 이동` : (isEnd ? `${leg.startName}에서 목적지까지 도보 이동` : `${leg.startName}에서 ${leg.endName}까지 환승 이동`);
+        text = isStart
+          ? t('transit.step.walkStart', { end: leg.endName })
+          : (isEnd
+              ? t('transit.step.walkEnd', { start: leg.startName })
+              : t('transit.step.walkTransfer', { start: leg.startName, end: leg.endName }));
         icon = isStart ? 'depart' : (isEnd ? 'arrive' : 'straight');
       } else if (leg.mode === 'SUBWAY') {
-        text = `🚇 ${leg.startName}에서 [${leg.routeName}] 탑승 ➔ ${leg.endName} 하차 (${leg.stations.length}개 역, ${leg.sectionMinutes}분)`;
+        text = t('transit.step.subway', {
+          start: leg.startName,
+          route: leg.routeName,
+          end: leg.endName,
+          count: leg.stations.length,
+          min: leg.sectionMinutes
+        });
       } else {
-        text = `🚌 ${leg.startName}에서 [${leg.routeName}] 탑승 ➔ ${leg.endName} 하차 (${leg.stations.length}개 정류소, ${leg.sectionMinutes}분)`;
+        text = t('transit.step.bus', {
+          start: leg.startName,
+          route: leg.routeName,
+          end: leg.endName,
+          count: leg.stations.length,
+          min: leg.sectionMinutes
+        });
       }
       return {
         icon,
@@ -318,7 +336,7 @@ export default function App() {
         point: leg.path && leg.path[0] ? leg.path[0] : null
       };
     });
-  }, [selectedTransitRoute]);
+  }, [selectedTransitRoute, t]);
 
   // 경로 주변의 실제 건물·나무(OpenStreetMap)를 불러와 그림자 계산에 쓴다.
   const [osmData, setOsmData] = useState({ status: 'idle', buildings: [], trees: [] });
@@ -480,17 +498,20 @@ export default function App() {
   }, [sunPos, buildings]);
 
   const shadeInfo = useMemo(() => {
-    if (sunPos && !sunPos.isDaylight) return '지금은 해가 없어 그림자를 계산하지 않아요';
+    if (sunPos && !sunPos.isDaylight) return t('shadeInfo.night');
     if (osmData.status === 'ok') {
       const known = osmData.buildings.filter((b) => b.heightSource !== 'estimate').length;
-      return `건물 ${osmData.buildings.length.toLocaleString()}채 반영 (높이 확인 ${known.toLocaleString()}채, 나머지는 추정)`;
+      return t('shadeInfo.ok', {
+        total: osmData.buildings.length.toLocaleString(),
+        known: known.toLocaleString()
+      });
     }
-    if (osmData.status === 'loading' || osmData.status === 'idle') return '주변 건물 정보 불러오는 중…';
-    if (osmData.status === 'skipped') return '경로가 길어 그림자 계산을 생략했어요';
+    if (osmData.status === 'loading' || osmData.status === 'idle') return t('shadeInfo.loading');
+    if (osmData.status === 'skipped') return t('shadeInfo.skipped');
     return buildings.length > 0
-      ? '건물 정보를 불러오지 못해 일부 건물로만 계산했어요'
-      : '건물 정보를 불러오지 못해 그림자를 계산하지 못했어요';
-  }, [osmData, buildings, sunPos]);
+      ? t('shadeInfo.partial')
+      : t('shadeInfo.failed');
+  }, [osmData, buildings, sunPos, t]);
 
   // 3. Synchronous Instant Route Analytics & Shade Path
   // Immediately recalculates as the slider moves without ANY network requests!
@@ -608,8 +629,8 @@ export default function App() {
 
         // Update start location to User GPS
         setStartPoint({
-          name: '내 현재 위치 (GPS)',
-          roadAddress: '실시간 GPS 위치',
+          name: t('common.gpsName'),
+          roadAddress: t('common.gpsAddress'),
           lat: latitude,
           lng: longitude
         });
@@ -771,7 +792,7 @@ export default function App() {
   };
   const locateMe = () => {
     if (!navigator.geolocation) {
-      showLocateMsg('이 브라우저에서는 위치를 확인할 수 없어요');
+      showLocateMsg(t('locate.unsupported'));
       return;
     }
     setLocating(true);
@@ -784,7 +805,7 @@ export default function App() {
       },
       (err) => {
         setLocating(false);
-        showLocateMsg(err.code === 1 ? '위치 사용을 허용해 주세요' : '현재 위치를 찾지 못했어요');
+        showLocateMsg(err.code === 1 ? t('locate.denied') : t('locate.failed'));
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
     );
@@ -838,11 +859,11 @@ export default function App() {
   // 경로 이탈 시 현재 위치 기반 재탐색 핸들러
   const handleReroute = useCallback(() => {
     if (!livePos || !targetPoint) return;
-    speakGuide('경로를 벗어났습니다. 현재 위치에서 다시 탐색합니다.');
+    speakGuide(t('tts.reroute'));
     const nearestNodeId = findNearestNode(livePos.lat, livePos.lng);
     setStartPoint({
-      name: '내 현재 위치',
-      roadAddress: '실시간 GPS 위치',
+      name: t('common.gpsShortName'),
+      roadAddress: t('common.gpsAddress'),
       lat: livePos.lat,
       lng: livePos.lng
     });
@@ -850,7 +871,7 @@ export default function App() {
       setStartNodeId(nearestNodeId);
     }
     setNavIndex(0);
-  }, [livePos, targetPoint]);
+  }, [livePos, targetPoint, t]);
 
   // 경로 이탈(off-route)이 3.5초 이상 지속되면 자동으로 재탐색 실행
   useEffect(() => {
@@ -984,7 +1005,7 @@ export default function App() {
           onApply={(speedMPerMin, speedKmh) => {
             changeWalkSpeed(speedMPerMin, true);
             setCustomSpeed(speedMPerMin);
-            showLocateMsg(`내 맞춤 보행 속도(${speedKmh}km/h)가 적용되었습니다!`);
+            showLocateMsg(t('speed.appliedToast', { kmh: speedKmh }));
           }}
           onClose={() => setShowSpeedCalibration(false)}
         />
@@ -1027,7 +1048,7 @@ export default function App() {
             voiceOn={isTtsEnabled()}
             onToggleVoice={() => {
               const next = toggleTts();
-              if (next) speakGuide('음성 안내를 켭니다.');
+              if (next) speakGuide(t('tts.voiceEnabled'));
             }}
           />
         )}
@@ -1099,9 +1120,9 @@ export default function App() {
           {/* 데스크톱 사이드바 브랜드 로고 (스크롤 시 함께 자연스럽게 이동하여 인풋과 겹치지 않음) */}
           <div className="sidebar-brand-header">
             <div className="brand-section">
-              <img className="brand-logo-img" src="/logo.svg" alt="오솔길" />
+              <img className="brand-logo-img" src="/logo.svg" alt={t('app.brand')} />
               <div className="brand-title-wrap">
-                <h1 className="brand-title">오솔길</h1>
+                <h1 className="brand-title">{t('app.brand')}</h1>
               </div>
             </div>
           </div>
@@ -1225,8 +1246,8 @@ export default function App() {
           className="locate-btn"
           onClick={locateMe}
           disabled={locating}
-          aria-label="현재 위치로 이동"
-          title="현재 위치로 이동"
+          aria-label={t('locate.btnAria')}
+          title={t('locate.btnAria')}
         >
           <LocateFixed size={22} className={locating ? 'spin-anim' : ''} />
         </button>
@@ -1237,13 +1258,13 @@ export default function App() {
             type="button"
             className="mobile-search-reopen-btn"
             onClick={() => setIsMobileSearchOpen(true)}
-            aria-label="길찾기 검색창 열기"
+            aria-label={t('mobile.openSearchAria')}
           >
             <NavigationIcon size={16} />
             <span className="mobile-reopen-text">
               {startPoint?.name && targetPoint?.name
                 ? `${startPoint.name} → ${targetPoint.name}`
-                : '길찾기 · 경로 비교'}
+                : t('mobile.openSearchLabel')}
             </span>
             <ChevronUpIcon size={16} />
           </button>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Moon, Sun, SunMoon, Settings, Box, Map as MapIcon, CircleHelp, SunMedium } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export default function Header({
   onOpenSettings,
@@ -14,18 +15,20 @@ export default function Header({
   onResetLive,
   poiSlot = null
 }) {
+  const { toggleLang, t } = useLanguage();
   const formattedHour = `${String(Math.floor(simulatedHour)).padStart(2, '0')}:${String(Math.round((simulatedHour % 1) * 60)).padStart(2, '0')}`;
+  const themeLabel = t(`header.theme.${mapThemeSetting}`);
 
   return (
     <header className="app-header">
       <div className="brand-section">
-        <img className="brand-logo-img" src="/logo.svg" alt="오솔길" />
+        <img className="brand-logo-img" src="/logo.svg" alt={t('app.brand')} />
         <div className="brand-title-wrap">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <h1 className="brand-title">오솔길</h1>
+            <h1 className="brand-title">{t('app.brand')}</h1>
           </div>
           <span className="brand-tagline">
-            실시간 건물 그늘 분석 기반 폭염 회피 & 방범 CCTV 안심 스마트 도보 라우팅
+            {t('app.tagline')}
           </span>
         </div>
       </div>
@@ -36,7 +39,7 @@ export default function Header({
 
         {/* Real-time Sun Condition Quick Pill */}
         {sunPos && !isLiveTime && (
-          <button type="button" onClick={onResetLive} title="미리 보기를 끝내고 현재 시각으로" aria-label="미리 보기를 끝내고 현재 시각으로" style={{
+          <button type="button" onClick={onResetLive} title={t('header.resetLive')} aria-label={t('header.resetLive')} style={{
             cursor: 'pointer',
             fontFamily: 'inherit',
             color: 'inherit',
@@ -50,22 +53,35 @@ export default function Header({
             fontSize: '0.74rem'
           }}>
             <SunMedium size={13} color="#f59e0b" />
-            <span style={{ color: 'var(--text-muted)' }}>미리 보기</span>
+            <span style={{ color: 'var(--text-muted)' }}>{t('header.preview')}</span>
             <strong style={{ color: '#f59e0b' }}>{formattedHour}</strong>
             <span style={{ color: 'var(--text-dim)' }}>|</span>
             <span style={{ color: 'var(--text-main)', fontSize: '0.72rem' }}>
-              {sunPos.isDaylight ? `고도 ${sunPos.altitudeDeg}° (자외선 ${sunPos.uvEstimate})` : '해 없음'}
+              {sunPos.isDaylight
+                ? t('sun.altitudeShort', { deg: sunPos.altitudeDeg, uv: sunPos.uvEstimate })
+                : t('sun.noSun')}
             </span>
             <span style={{ color: 'var(--text-dim)' }}>✕</span>
           </button>
         )}
 
+        {/* 언어 전환 (한국어 / English) */}
+        <button
+          type="button"
+          className="reset-btn lang-toggle-btn"
+          onClick={toggleLang}
+          title={t('lang.switchTitle')}
+          aria-label={t('lang.switchTitle')}
+        >
+          {t('lang.switchBtn')}
+        </button>
+
         {/* 2D / 3D 지도 전환 */}
         <button
           className="reset-btn"
           onClick={() => setViewMode(viewMode === '3d' ? '2d' : '3d')}
-          title={viewMode === '3d' ? '2D 지도로 전환' : '입체(3D) 지도로 전환'}
-          aria-label={viewMode === '3d' ? '2D 지도로 전환' : '입체(3D) 지도로 전환'}
+          title={viewMode === '3d' ? t('header.to2d') : t('header.to3d')}
+          aria-label={viewMode === '3d' ? t('header.to2d') : t('header.to3d')}
           aria-pressed={viewMode === '3d'}
         >
           {viewMode === '3d' ? <MapIcon size={18} color="#38bdf8" /> : <Box size={18} color="#10b981" />}
@@ -75,14 +91,14 @@ export default function Header({
         <button
           className="reset-btn"
           onClick={() => setMapThemeSetting({ auto: 'light', light: 'dark', dark: 'auto' }[mapThemeSetting])}
-          title={`화면 및 지도 테마: ${{ auto: '자동(시간에 따라)', light: '라이트 모드', dark: '다크 모드' }[mapThemeSetting]} (누르면 변경)`}
-          aria-label={`화면 및 지도 테마: ${{ auto: '자동(시간에 따라)', light: '라이트 모드', dark: '다크 모드' }[mapThemeSetting]}`}
+          title={t('header.themeTitle', { theme: themeLabel })}
+          aria-label={t('header.themeLabel', { theme: themeLabel })}
         >
           {mapThemeSetting === 'auto' ? <SunMoon size={18} color="#a78bfa" /> : mapThemeSetting === 'light' ? <Sun size={18} color="#f59e0b" /> : <Moon size={18} color="#38bdf8" />}
         </button>
 
         {/* 사용 안내 */}
-        <button className="reset-btn" onClick={onOpenHelp} title="사용 안내" aria-label="사용 안내">
+        <button className="reset-btn" onClick={onOpenHelp} title={t('header.help')} aria-label={t('header.help')}>
           <CircleHelp size={18} />
         </button>
 
@@ -90,8 +106,8 @@ export default function Header({
         <button
           className="reset-btn"
           onClick={onOpenSettings}
-          title="내 설정 (이동에 필요한 도움 변경)"
-          aria-label="내 설정 (이동에 필요한 도움 변경)"
+          title={t('header.settings')}
+          aria-label={t('header.settings')}
         >
           <Settings size={18} />
         </button>

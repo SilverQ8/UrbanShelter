@@ -24,6 +24,7 @@ export function getSunPosition(date, lat = 35.1610, lng = 129.1600) {
   // Estimate UV Index based on solar altitude angle (standard meteorological model)
   let uvEstimate = 0;
   let sunStatus = '일몰 (야간)';
+  let sunStatusKey = 'sun.night';
 
   if (altitudeDeg > 5) {
     const sinElev = Math.sin((altitudeDeg * Math.PI) / 180);
@@ -31,15 +32,20 @@ export function getSunPosition(date, lat = 35.1610, lng = 129.1600) {
 
     if (uvEstimate >= 8) {
       sunStatus = '직사광선 매우 강함 (자외선 위험)';
+      sunStatusKey = 'sun.extreme';
     } else if (uvEstimate >= 6) {
       sunStatus = '직사광선 강함 (자외선 높음)';
+      sunStatusKey = 'sun.high';
     } else if (uvEstimate >= 3) {
       sunStatus = '직사광선 보통 (자외선 보통)';
+      sunStatusKey = 'sun.moderate';
     } else {
       sunStatus = '온화한 일조 (자외선 낮음)';
+      sunStatusKey = 'sun.low';
     }
   } else if (altitudeDeg > 0) {
     sunStatus = '일출/일몰 (낮은 고도)';
+    sunStatusKey = 'sun.twilight';
   }
 
   return {
@@ -47,7 +53,8 @@ export function getSunPosition(date, lat = 35.1610, lng = 129.1600) {
     azimuthDeg: parseFloat(azimuthDeg.toFixed(1)),
     isDaylight,
     uvEstimate,
-    sunStatus
+    sunStatus,
+    sunStatusKey
   };
 }
 

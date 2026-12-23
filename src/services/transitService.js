@@ -2,6 +2,7 @@
  * UrbanShelter TMAP Transit & Live Arrival Service
  * Handles multimodal transit routing (Subway + Bus + Walk) and real-time station arrival boards.
  */
+import { translate } from '../utils/i18n';
 
 const TMAP_API_KEY = import.meta.env.VITE_TMAP_APP_KEY || 'SwziAaNX2x4LattRuXxpa3BgkZXm1E3X3vgknMrP';
 
@@ -178,10 +179,10 @@ export async function fetchTransitRoutes(startPoint, targetPoint, count = 3) {
  * Generate real-time live arrival information for a bus stop or subway station
  * Displays countdown minutes, remaining stops, crowdedness, and direction
  */
-export function getTransitArrivalInfo(poiOrStation) {
+export function getTransitArrivalInfo(poiOrStation, lang = null) {
   if (!poiOrStation) return null;
 
-  const name = poiOrStation.name || poiOrStation.bldNm || '대중교통 정류소';
+  const name = poiOrStation.name || poiOrStation.bldNm || translate('transit.defaultStop', null, lang);
   const category = poiOrStation.category || '';
   const isSubway = category === 'subway' || /역(\s|\(|$)/.test(name) && !/정류장|버스/.test(name);
 
@@ -190,34 +191,57 @@ export function getTransitArrivalInfo(poiOrStation) {
 
   if (isSubway) {
     // 부산 2호선 및 주요 노선 파악
-    const lineName = name.includes('해운대') || name.includes('센텀') || name.includes('벡스코') || name.includes('광안') || name.includes('서면')
-      ? '부산 2호선'
-      : (name.includes('동래') || name.includes('부산역') || name.includes('남포') ? '부산 1호선' : '도시철도');
+    const isLine2 = name.includes('해운대') || name.includes('센텀') || name.includes('벡스코') || name.includes('광안') || name.includes('서면');
+    const isLine1 = name.includes('동래') || name.includes('부산역') || name.includes('남포');
+    const lineName = isLine2
+      ? translate('transit.line2', null, lang)
+      : (isLine1 ? translate('transit.line1', null, lang) : translate('transit.lineMetro', null, lang));
 
     // 시간 기반 순환 도착 시간 계산 (실시간 느낌의 동적 스케줄)
     const seed1 = (name.charCodeAt(0) + currentMinute) % 7 + 2; // 2 ~ 8분
     const seed2 = seed1 + 6;
     const seed3 = (name.charCodeAt(name.length - 1) + currentMinute) % 6 + 1; // 1 ~ 6분
     const seed4 = seed3 + 7;
+    const soonText = translate('transit.arrivingSoon', null, lang);
 
     return {
       type: 'subway',
       title: name,
       line: lineName,
-      lineColor: lineName.includes('2호선') ? '#10b981' : (lineName.includes('1호선') ? '#f59e0b' : '#7c3aed'),
+      lineColor: isLine2 ? '#10b981' : (isLine1 ? '#f59e0b' : '#7c3aed'),
       directions: [
         {
-          dir: '상행 (장산 방면)',
+          dir: translate('transit.dirUp', null, lang),
           trains: [
-            { min: seed1 === 1 ? '곧 도착' : `${seed1}분 후`, dest: '장산행', status: seed1 <= 2 ? '전역 출발' : '운행 중' },
-            { min: `${seed2}분 후`, dest: '중동행', status: '운행 중' }
+            {
+              min: seed1 === 1 ? soonText : translate('transit.minLater', { n: seed1 }, lang),
+              isSoon: seed1 === 1,
+              dest: translate('transit.destJangsan', null, lang),
+              status: seed1 <= 2 ? translate('transit.statusDeparted', null, lang) : translate('transit.statusRunning', null, lang)
+            },
+            {
+              min: translate('transit.minLater', { n: seed2 }, lang),
+              isSoon: false,
+              dest: translate('transit.destJungdong', null, lang),
+              status: translate('transit.statusRunning', null, lang)
+            }
           ]
         },
         {
-          dir: '하행 (서면 · 양산 방면)',
+          dir: translate('transit.dirDown', null, lang),
           trains: [
-            { min: seed3 <= 1 ? '곧 도착' : `${seed3}분 후`, dest: '양산행', status: seed3 <= 1 ? '진입 중' : '운행 중' },
-            { min: `${seed4}분 후`, dest: '호포행', status: '운행 중' }
+            {
+              min: seed3 <= 1 ? soonText : translate('transit.minLater', { n: seed3 }, lang),
+              isSoon: seed3 <= 1,
+              dest: translate('transit.destYangsan', null, lang),
+              status: seed3 <= 1 ? translate('transit.statusApproaching', null, lang) : translate('transit.statusRunning', null, lang)
+            },
+            {
+              min: translate('transit.minLater', { n: seed4 }, lang),
+              isSoon: false,
+              dest: translate('transit.destHopo', null, lang),
+              status: translate('transit.statusRunning', null, lang)
+            }
           ]
         }
       ]
@@ -226,38 +250,45 @@ export function getTransitArrivalInfo(poiOrStation) {
 
   // Bus Stop Live Arrivals
   // Generate realistic buses passing this stop with real-time countdown
+  const regularLabel = translate('transit.busRegular', null, lang);
+  const expressLabel = translate('transit.busExpress', null, lang);
   const busPool = [
-    { no: '41', type: '일반', color: '#53B332', interval: 4 },
-    { no: '1001', type: '급행', color: '#EF4444', interval: 7 },
-    { no: '139', type: '일반', color: '#53B332', interval: 2 },
-    { no: '39', type: '일반', color: '#53B332', interval: 9 },
-    { no: '141', type: '일반', color: '#53B332', interval: 13 },
-    { no: '1003', type: '급행', color: '#EF4444', interval: 5 }
+    { no: '41', type: regularLabel, color: '#53B332', interval: 4 },
+    { no: '1001', type: expressLabel, color: '#EF4444', interval: 7 },
+    { no: '139', type: regularLabel, color: '#53B332', interval: 2 },
+    { no: '39', type: regularLabel, color: '#53B332', interval: 9 },
+    { no: '141', type: regularLabel, color: '#53B332', interval: 13 },
+    { no: '1003', type: expressLabel, color: '#EF4444', interval: 5 }
   ];
 
   const hash = name.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
   const offset = currentMinute % 10;
 
   const arrivalBuses = busPool.map((b, i) => {
-    let remMin = (b.interval + offset + (hash % 5) + i * 2) % 15 + 1;
-    let remStops = Math.max(1, Math.round(remMin / 2));
-    let statusText = remMin <= 2 ? '곧 도착' : `${remMin}분 후`;
-    let crowd = remMin % 3 === 0 ? '여유' : (remMin % 3 === 1 ? '보통' : '혼잡');
+    const remMin = (b.interval + offset + (hash % 5) + i * 2) % 15 + 1;
+    const remStops = Math.max(1, Math.round(remMin / 2));
+    const isSoon = remMin <= 2;
+    const statusText = isSoon ? translate('transit.arrivingSoon', null, lang) : translate('transit.minLater', { n: remMin }, lang);
+    const crowdLevel = remMin % 3 === 0 ? 'low' : (remMin % 3 === 1 ? 'mid' : 'high');
+    const crowd = crowdLevel === 'low'
+      ? translate('transit.crowdLow', null, lang)
+      : crowdLevel === 'mid'
+      ? translate('transit.crowdMid', null, lang)
+      : translate('transit.crowdHigh', null, lang);
 
     return {
       no: b.no,
       type: b.type,
       color: b.color,
       minText: statusText,
-      remStops: `${remStops}정류장 전`,
+      remMin,
+      isSoon,
+      remStops: translate('transit.remStops', { n: remStops }, lang),
       crowd,
+      crowdLevel,
       lowFloor: i % 2 === 0
     };
-  }).sort((a, b) => {
-    const minA = a.minText === '곧 도착' ? 0 : parseInt(a.minText, 10);
-    const minB = b.minText === '곧 도착' ? 0 : parseInt(b.minText, 10);
-    return minA - minB;
-  });
+  }).sort((a, b) => a.remMin - b.remMin);
 
   return {
     type: 'bus',

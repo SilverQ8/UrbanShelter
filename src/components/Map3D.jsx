@@ -7,6 +7,7 @@ import { loadMapStyle, applyPedestrianTweaks, applyPoiFilter } from '../utils/ma
 import { fetchKakaoBuildingDetail } from '../services/kakaoService';
 import { findRefugesNearRoute } from '../services/rainService';
 import WeatherParticles from './WeatherParticles';
+import { useLanguage } from '../contexts/LanguageContext';
 
 // Vite 번들링 및 프로덕션(Vercel) 환경에서 워커와 shared 모듈이 항상 함께 로드되도록 정적 경로 지정
 if (typeof window !== 'undefined') {
@@ -114,7 +115,7 @@ function toPointFeatures(startPoint, targetPoint) {
 }
 
 // 눈·비 대피 지점(스마트 쉘터·지하철 출입구·승강장 지붕): 2D 지도와 같은 종류·기준
-const REFUGE_KIND_LABEL = { smart: '스마트 버스쉘터 (냉난방 실내)', subway: '지하철 출입구', bus: '버스 승강장 지붕' };
+const REFUGE_KIND_KEY = { smart: 'map.refuge.smart', subway: 'map.refuge.subway', bus: 'map.refuge.bus' };
 
 function toRefugeFeatures(latlngs) {
   const features = findRefugesNearRoute(latlngs).map((r) => ({
@@ -146,6 +147,7 @@ export default function Map3D({
   weather = null,
   layers = {}
 }) {
+  const { lang, t } = useLanguage();
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const loadedRef = useRef(false);
@@ -165,7 +167,7 @@ export default function Map3D({
     return Math.min(2.0, Math.max(0.5, weather.precipitation / 3.0));
   }, [weather?.precipitation]);
 
-  latestRef.current = { layers, startPoint, targetPoint, setStartPoint, setTargetPoint, recommendedRoute, mode, navigating, navPoint, shadows, trees, sunPos, userGps, baseLatlngs, mapTheme, poiSelected, weather, activeWeatherType, applyNavCamera: latestRef.current.applyNavCamera };
+  latestRef.current = { layers, startPoint, targetPoint, setStartPoint, setTargetPoint, recommendedRoute, mode, navigating, navPoint, shadows, trees, sunPos, userGps, baseLatlngs, mapTheme, poiSelected, weather, activeWeatherType, lang, t, applyNavCamera: latestRef.current.applyNavCamera };
 
   // 현재 props를 지도 소스·레이어에 반영한다.
   const syncData = () => {
@@ -427,11 +429,13 @@ export default function Map3D({
       map.on('click', 'refuge-circle', (e) => {
         const p = e.features?.[0]?.properties;
         if (!p) return;
+        const tr = latestRef.current.t;
+        const kindLabel = tr(REFUGE_KIND_KEY[p.kind] || 'map.refuge.bus');
         const box = document.createElement('div');
         const title = document.createElement('strong');
-        title.textContent = p.name || REFUGE_KIND_LABEL[p.kind];
+        title.textContent = p.name || kindLabel;
         box.appendChild(title);
-        [p.name ? REFUGE_KIND_LABEL[p.kind] : '', p.detail, `경로에서 약 ${p.offset}m`].filter(Boolean).forEach((line) => {
+        [p.name ? kindLabel : '', p.detail, tr('map.refuge.offset', { m: p.offset })].filter(Boolean).forEach((line) => {
           const row = document.createElement('div');
           row.textContent = line; // textContent라서 이름에 태그가 있어도 실행되지 않는다
           box.appendChild(row);
@@ -457,12 +461,14 @@ export default function Map3D({
           const [lng, lat] = [e.lngLat.lng, e.lngLat.lat];
           const popupId = `m3d-${Math.random().toString(36).slice(2, 8)}`;
 
-          const floorText = `~${Math.max(1, Math.round(height / 3.2))}층`;
+          const tr = latestRef.current.t;
+          const floorText = tr('map.building.floorsApprox', { fl: Math.max(1, Math.round(height / 3.2)) });
 
           const renderHtml = (detail, loading = false) => {
-            const title = (detail?.name || name || '도심 건축물').replace(/[\uFFFD\uFFFE\uFEFF]/g, '').trim();
+            const trNow = latestRef.current.t;
+            const title = (detail?.name || name || trNow('map.building.defaultName')).replace(/[\uFFFD\uFFFE\uFEFF]/g, '').trim();
 
-            const category = detail?.category || (height ? `건물 · 높이 ${height}m` : '도심 시설');
+            const category = detail?.category || (height ? trNow('map.building.heightCat', { h: height }) : trNow('map.building.defaultCat'));
             const road = detail?.roadAddress || '';
             const jibun = detail?.jibunAddress || '';
             const zoneNo = detail?.zoneNo || '';
@@ -474,7 +480,7 @@ export default function Map3D({
               <div class="kakao-card-popup" id="card-${popupId}">
                 <!-- Kakao Header: Title + Circular Arrow Link -->
                 <div class="kakao-card-header">
-                  <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-title-link" title="카카오맵에서 상세보기">
+                  <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-title-link" title="${trNow('map.building.kakaoTitle')}">
                     <span class="kakao-title-text">${title}</span>
                     <span class="kakao-circle-arrow">
                       <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -495,50 +501,50 @@ export default function Map3D({
                   ${loading ? `
                     <div class="kakao-loading-row">
                       <span class="kakao-spinner"></span>
-                      <span>카카오 실시간 공식 주소 조회 중...</span>
+                      <span>${trNow('map.building.loading3d')}</span>
                     </div>
                   ` : `
                     ${road ? `<div class="kakao-road-line">${road}</div>` : ''}
                     ${(jibun || zoneNo) ? `
                       <div class="kakao-jibun-line">
-                        ${zoneNo ? `<span class="kakao-zone-no">(우) ${zoneNo}</span>` : ''}
-                        ${jibun ? `<span class="kakao-jibun-addr">(지번) ${jibun}</span>` : ''}
+                        ${zoneNo ? `<span class="kakao-zone-no">${trNow('map.building.zone3d', { zone: zoneNo })}</span>` : ''}
+                        ${jibun ? `<span class="kakao-jibun-addr">${trNow('map.building.jibun', { jibun })}</span>` : ''}
                       </div>
                     ` : ''}
                     ${phone ? `
                       <div class="kakao-phone-line">
-                        <a href="tel:${phone}" class="kakao-phone-link" title="전화 걸기">
+                        <a href="tel:${phone}" class="kakao-phone-link" title="${trNow('map.building.callTitle')}">
                           <span class="kakao-phone-icon">📞</span>
                           <span class="kakao-phone-num">${phone}</span>
                         </a>
                       </div>
                     ` : ''}
                     ${!road && !jibun ? `
-                      <div class="kakao-coord-line">위치: ${lat.toFixed(5)}, ${lng.toFixed(5)}</div>
+                      <div class="kakao-coord-line">${trNow('map.building.coords', { lat: lat.toFixed(5), lng: lng.toFixed(5) })}</div>
                     ` : ''}
                   `}
                 </div>
 
                 <!-- Sub Links: 상세보기 | 로드뷰 | 주소 복사 -->
                 <div class="kakao-sublinks-bar">
-                  <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">상세보기</a>
+                  <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">${trNow('map.building.details')}</a>
                   <span class="kakao-sublink-div">|</span>
-                  <a href="${roadviewUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">로드뷰</a>
+                  <a href="${roadviewUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">${trNow('map.building.roadview')}</a>
                   <span class="kakao-sublink-div">|</span>
-                  <button id="btn-copy-${popupId}" class="kakao-sublink-btn">주소 복사</button>
+                  <button id="btn-copy-${popupId}" class="kakao-sublink-btn">${trNow('map.building.copyAddr')}</button>
                 </div>
 
                 <!-- Action Footer: [출발] & [+ 길찾기] -->
                 <div class="kakao-footer-actions">
-                  <button id="btn-start-${popupId}" class="kakao-action-start" title="출발지로 설정">
-                    <span>출발</span>
+                  <button id="btn-start-${popupId}" class="kakao-action-start" title="${trNow('map.building.setStartTitle')}">
+                    <span>${trNow('map.building.setStartShort')}</span>
                   </button>
-                  <button id="btn-target-${popupId}" class="kakao-action-directions" title="도착지로 설정하고 길찾기">
+                  <button id="btn-target-${popupId}" class="kakao-action-directions" title="${trNow('map.building.directionsTitle')}">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                       <line x1="12" y1="5" x2="12" y2="19"></line>
                       <line x1="5" y1="12" x2="19" y2="12"></line>
                     </svg>
-                    <span>길찾기</span>
+                    <span>${trNow('map.building.directions')}</span>
                   </button>
                 </div>
               </div>
@@ -561,13 +567,13 @@ export default function Map3D({
 
             if (startBtn && latestRef.current.setStartPoint) {
               startBtn.onclick = () => {
-                latestRef.current.setStartPoint({ lat, lng, name: currentTitle || '도심 건축물' });
+                latestRef.current.setStartPoint({ lat, lng, name: currentTitle || latestRef.current.t('map.building.defaultName') });
                 popup.remove();
               };
             }
             if (targetBtn && latestRef.current.setTargetPoint) {
               targetBtn.onclick = () => {
-                latestRef.current.setTargetPoint({ lat, lng, name: currentTitle || '도심 건축물' });
+                latestRef.current.setTargetPoint({ lat, lng, name: currentTitle || latestRef.current.t('map.building.defaultName') });
                 popup.remove();
               };
             }
@@ -576,10 +582,10 @@ export default function Map3D({
                 const textToCopy = detail?.roadAddress || detail?.jibunAddress || currentTitle || '';
                 if (navigator.clipboard && textToCopy) {
                   navigator.clipboard.writeText(textToCopy);
-                  copyBtn.innerText = '복사됨 ✓';
+                  copyBtn.innerText = latestRef.current.t('map.building.copied');
                   setTimeout(() => {
                     const el = document.getElementById(`btn-copy-${popupId}`);
-                    if (el) el.innerText = '주소 복사';
+                    if (el) el.innerText = latestRef.current.t('map.building.copyAddr');
                   }, 2000);
                 }
               };
@@ -590,7 +596,7 @@ export default function Map3D({
 
           fetchKakaoBuildingDetail({ lat, lng, name }).then((detail) => {
             if (!popup.isOpen()) return;
-            const resolvedTitle = detail?.name || name || '도심 건축물';
+            const resolvedTitle = detail?.name || name || latestRef.current.t('map.building.defaultName');
             popup.setHTML(renderHtml(detail, false));
             bindButtons(resolvedTitle, detail);
           }).catch(() => {

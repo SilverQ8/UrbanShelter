@@ -1,16 +1,19 @@
 import React from 'react';
-import { MODE_LABELS } from '../utils/autoRouting';
+import { getModeLabel, getWeatherLabel } from '../utils/autoRouting';
+import { useLanguage } from '../contexts/LanguageContext';
 
 const MODE_EMOJI = { standard: '🧭', shade: '☀️', night: '🌙', rain: '☂️' };
 
 export default function AutoBanner({ weather, mode, isAuto, reason, onResetAuto, isCar = false }) {
+  const { lang, t } = useLanguage();
+
   if (isCar) {
     return (
       <div className="glass-panel auto-banner" role="status">
         <span className="auto-banner-icon" aria-hidden="true">🚗</span>
         <div className="auto-banner-text">
-          <strong>차량 기준 길찾기</strong>
-          <span>그늘·안심 경로는 걷는 길 기준 기능이라 차량에서는 쓰지 않아요</span>
+          <strong>{t('autoBanner.carTitle')}</strong>
+          <span>{t('autoBanner.carSub')}</span>
         </div>
       </div>
     );
@@ -19,13 +22,16 @@ export default function AutoBanner({ weather, mode, isAuto, reason, onResetAuto,
   const emoji = weather?.isRaining ? '🌧️' : weather?.isSnowing ? '❄️' : MODE_EMOJI[mode];
 
   const getWeatherHeadline = () => {
-    if (!weather) return '날씨 확인 중';
-    const tempPart = `${Math.round(weather.temperature)}°C (체감 ${Math.round(weather.apparent)}°C)`;
+    if (!weather) return t('weather.checking');
+    const wLabel = getWeatherLabel(weather, lang);
+    const tempPart = `${Math.round(weather.temperature)}°C (${t('weather.apparent')} ${Math.round(weather.apparent)}°C)`;
     if (weather.isRaining || weather.isSnowing) {
-      const precipPart = weather.precipitation > 0 ? ` · 강수량 ${Number(weather.precipitation.toFixed(1))}mm/h` : '';
-      return `${weather.label}${precipPart} · ${tempPart}`;
+      const precipPart = weather.precipitation > 0
+        ? ` · ${t('weather.precip')} ${Number(weather.precipitation.toFixed(1))}mm/h`
+        : '';
+      return `${wLabel}${precipPart} · ${tempPart}`;
     }
-    return `${weather.label} ${tempPart}`;
+    return `${wLabel} ${tempPart}`;
   };
 
   return (
@@ -35,12 +41,12 @@ export default function AutoBanner({ weather, mode, isAuto, reason, onResetAuto,
         <strong>
           {getWeatherHeadline()}
           {' · '}
-          {MODE_LABELS[mode]}
+          {getModeLabel(mode, lang)}
         </strong>
       </div>
       {!isAuto && (
         <button type="button" className="auto-banner-reset" onClick={onResetAuto}>
-          자동으로
+          {t('autoBanner.resetBtn')}
         </button>
       )}
     </div>

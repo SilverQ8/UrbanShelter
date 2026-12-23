@@ -23,7 +23,9 @@ import {
 } from 'lucide-react';
 import { formatDistance, formatDuration } from '../utils/format';
 import { speakGuide, isTtsEnabled, toggleTts } from '../utils/ttsService';
-import { SPEED_LEVELS, getAllSpeedLevels } from '../utils/profile';
+import { getAllSpeedLevels } from '../utils/profile';
+import { getStepText } from '../services/routingService';
+import { useLanguage } from '../contexts/LanguageContext';
 
 const ICONS = {
   depart: MapPin,
@@ -55,6 +57,7 @@ export default function RouteGuide({
   nearDestination = false,
   onReroute
 }) {
+  const { lang, t } = useLanguage();
   // 길안내(내비게이션) 중에는 기본적으로 하단으로 접혀(collapsed) 지도 화면을 시원하게 보여준다
   const [isCollapsed, setIsCollapsed] = useState(Boolean(navigating));
   const [activeIdx, setActiveIdx] = useState(null);
@@ -88,39 +91,40 @@ export default function RouteGuide({
   const formatEta = (d) => {
     let h = d.getHours();
     const m = d.getMinutes();
-    const ampm = h >= 12 ? '오후' : '오전';
+    const ampm = h >= 12 ? t('unit.pm') : t('unit.am');
     h = h % 12;
     if (h === 0) h = 12;
     const mStr = String(m).padStart(2, '0');
-    return `${ampm} ${h}:${mStr}`;
+    return lang === 'en' ? `${h}:${mStr} ${ampm}` : `${ampm} ${h}:${mStr}`;
   };
   const etaText = formatEta(etaDate);
 
   const currentStep = navigating && hasSteps ? steps[navIndex] : null;
+  const speedLevels = getAllSpeedLevels(null, lang);
 
   // 음성 안내 토글
   const handleToggleVoice = (e) => {
     e.stopPropagation();
     const next = toggleTts();
     setVoiceOn(next);
-    if (next) speakGuide('음성 안내를 켭니다.');
+    if (next) speakGuide(t('tts.voiceEnabled'), { lang });
   };
 
   // 단계 변경 시 자동 음성 안내
   useEffect(() => {
     if (navigating && currentStep) {
-      let speechText = navIndex === 0 ? '길안내를 시작합니다. ' : '';
-      if (currentStep.distance > 0) speechText += `${formatDistance(currentStep.distance)} 앞, `;
-      speechText += currentStep.text;
-      if (currentStep.name) speechText += `, ${currentStep.name} 방면`;
-      speakGuide(speechText);
+      let speechText = navIndex === 0 ? t('tts.firstPrefix') : '';
+      if (currentStep.distance > 0) speechText += t('tts.distAhead', { dist: formatDistance(currentStep.distance) });
+      speechText += getStepText(currentStep, lang);
+      if (currentStep.name) speechText += `, ${t('nav.towardRoad', { road: currentStep.name })}`;
+      speakGuide(speechText, { lang });
     }
   }, [navIndex, navigating]);
 
   // 목적지 부근 도착 시 안내
   useEffect(() => {
     if (navigating && nearDestination) {
-      speakGuide('목적지 부근에 도착했습니다. 안내를 종료합니다.');
+      speakGuide(t('tts.arrived'), { lang });
     }
   }, [nearDestination, navigating]);
 
@@ -134,15 +138,15 @@ export default function RouteGuide({
   };
 
   return (
-    <aside className={`glass-panel route-guide ${isCollapsed ? 'is-collapsed' : 'is-expanded'}`} aria-label="길안내">
+    <aside className={`glass-panel route-guide ${isCollapsed ? 'is-collapsed' : 'is-expanded'}`} aria-label={t('guide.aria')}>
       {/* 바텀시트 슬라이드 핸들 바 */}
       <div
         className="route-guide-drag-handle"
         onClick={() => setIsCollapsed((v) => !v)}
         role="button"
         tabIndex={0}
-        title={isCollapsed ? '상세 길안내 펼치기' : '요약 보기로 접기'}
-        aria-label={isCollapsed ? '상세 길안내 펼치기' : '요약 보기로 접기'}
+        title={isCollapsed ? t('guide.expandTitle') : t('guide.collapseTitle')}
+        aria-label={isCollapsed ? t('guide.expandTitle') : t('guide.collapseTitle')}
       >
         <div className="route-guide-handle-pill" />
       </div>
@@ -154,11 +158,11 @@ export default function RouteGuide({
           onClick={() => setIsCollapsed(false)}
           role="button"
           tabIndex={0}
-          title="클릭하여 상세 길안내 펼치기"
+          title={t('guide.collapsedHint')}
         >
           <div className="collapsed-time-info">
             <span className="collapsed-duration">
-              약 {formatDuration(totalMinutes || remainingMinutes)}
+              {t('guide.approx', { dur: formatDuration(totalMinutes || remainingMinutes, lang) })}
             </span>
             <span className="collapsed-divider">·</span>
             <span className="collapsed-distance">
@@ -166,7 +170,7 @@ export default function RouteGuide({
             </span>
             <span className="collapsed-divider">·</span>
             <span className="collapsed-eta">
-              {etaText} 도착
+              {t('guide.etaArrive', { eta: etaText })}
             </span>
           </div>
 
@@ -178,9 +182,9 @@ export default function RouteGuide({
                 e.stopPropagation();
                 setIsCollapsed(false);
               }}
-              title="상세 목록 펼치기"
+              title={t('guide.expandTitle')}
             >
-              <span>상세보기</span>
+              <span>{t('guide.details')}</span>
               <ChevronDown size={14} />
             </button>
             <button
@@ -190,8 +194,8 @@ export default function RouteGuide({
                 e.stopPropagation();
                 onClose?.();
               }}
-              aria-label="닫기"
-              title="닫기"
+              aria-label={t('common.close')}
+              title={t('common.close')}
             >
               <X size={15} />
             </button>
@@ -206,14 +210,14 @@ export default function RouteGuide({
               className="route-guide-header"
               onClick={() => setIsCollapsed(true)}
               aria-expanded={!isCollapsed}
-              title="요약 보기로 접기"
+              title={t('guide.collapseTitle')}
             >
               <span className="route-guide-title">
                 <ListOrdered size={16} />
-                길안내
+                {t('guide.title')}
               </span>
               <span className="route-guide-summary">
-                {etaText} 도착 · {formatDistance(remainingDistance)}
+                {t('guide.etaArrive', { eta: etaText })} · {formatDistance(remainingDistance)}
               </span>
             </button>
 
@@ -222,8 +226,8 @@ export default function RouteGuide({
                 type="button"
                 className="route-guide-close route-guide-collapse-trigger"
                 onClick={() => setIsCollapsed(true)}
-                aria-label="요약 보기로 접기"
-                title="요약 보기로 접기"
+                aria-label={t('guide.collapseTitle')}
+                title={t('guide.collapseTitle')}
               >
                 <ChevronUp size={18} />
               </button>
@@ -231,13 +235,13 @@ export default function RouteGuide({
                 type="button"
                 className="route-guide-close"
                 onClick={handleToggleVoice}
-                aria-label={voiceOn ? '음성 안내 끄기' : '음성 안내 켜기'}
-                title={voiceOn ? '음성 안내 켜짐' : '음성 안내 꺼짐'}
+                aria-label={voiceOn ? t('guide.voiceOff') : t('guide.voiceOn')}
+                title={voiceOn ? t('guide.voiceOnTitle') : t('guide.voiceOffTitle')}
                 style={{ color: voiceOn ? '#34d399' : '#94a3b8' }}
               >
                 {voiceOn ? <Volume2 size={17} /> : <VolumeX size={17} />}
               </button>
-              <button type="button" className="route-guide-close" onClick={onClose} aria-label="길안내 닫기" title="닫기">
+              <button type="button" className="route-guide-close" onClick={onClose} aria-label={t('guide.closeAria')} title={t('common.close')}>
                 <X size={18} />
               </button>
             </div>
@@ -248,13 +252,13 @@ export default function RouteGuide({
             <div className="compact-nav-wrapper">
               <div className="compact-eta-row">
                 <div className="compact-eta-time">
-                  <strong>{etaText}</strong> 도착
-                  <span className="compact-eta-rem"> (약 {formatDuration(remainingMinutes)} · {formatDistance(remainingDistance)})</span>
+                  <strong>{t('guide.etaArrive', { eta: etaText })}</strong>
+                  <span className="compact-eta-rem"> ({t('guide.approx', { dur: formatDuration(remainingMinutes, lang) })} · {formatDistance(remainingDistance)})</span>
                 </div>
 
                 {!isCar && onChangeWalkSpeed && (
                   <div className="compact-speed-group">
-                    {getAllSpeedLevels().map((lvl) => {
+                    {speedLevels.map((lvl) => {
                       const isActive = walkSpeed === lvl.speed;
                       return (
                         <button
@@ -274,7 +278,7 @@ export default function RouteGuide({
 
               {nearDestination && (
                 <div className="route-guide-arrival" role="status">
-                  📍 목적지 이 주변이에요
+                  {t('guide.arrivedBanner')}
                 </div>
               )}
 
@@ -285,29 +289,29 @@ export default function RouteGuide({
                   className="compact-nav-btn"
                   onClick={() => onSelectNavStep?.(Math.max(0, navIndex - 1))}
                   disabled={navIndex === 0 || liveStatus === 'following'}
-                  aria-label="이전 안내"
+                  aria-label={t('guide.prevAria')}
                 >
-                  <ChevronLeft size={16} /> 이전
+                  <ChevronLeft size={16} /> {t('guide.prevLabel')}
                 </button>
                 <span className="compact-step-counter">
-                  {navIndex + 1} / {steps.length} 단계
+                  {t('guide.stepCounter', { cur: navIndex + 1, total: steps.length })}
                 </span>
                 <button
                   type="button"
                   className="compact-nav-btn"
                   onClick={() => onSelectNavStep?.(Math.min(steps.length - 1, navIndex + 1))}
                   disabled={navIndex >= steps.length - 1 || liveStatus === 'following'}
-                  aria-label="다음 안내"
+                  aria-label={t('guide.nextAria')}
                 >
-                  다음 <ChevronRight size={16} />
+                  {t('guide.nextLabel')} <ChevronRight size={16} />
                 </button>
                 <button
                   type="button"
                   className="compact-nav-stop-btn"
                   onClick={onStopNav}
-                  title="길안내 종료"
+                  title={t('guide.stopTitle')}
                 >
-                  <Square size={12} /> 안내종료
+                  <Square size={12} /> {t('guide.stopLabel')}
                 </button>
               </div>
             </div>
@@ -321,11 +325,14 @@ export default function RouteGuide({
                 className="route-guide-start"
                 onClick={() => {
                   onStartNav();
-                  speakGuide(mode === 'transit' ? '대중교통 길안내를 시작합니다.' : isCar ? '차량 길안내를 시작합니다.' : '도보 길안내를 시작합니다.');
+                  speakGuide(
+                    mode === 'transit' ? t('tts.startTransit') : isCar ? t('tts.startCar') : t('tts.startWalk'),
+                    { lang }
+                  );
                 }}
               >
                 <Navigation size={16} />
-                길안내 시작
+                {t('guide.startBtn')}
               </button>
             </div>
           )}
@@ -347,7 +354,7 @@ export default function RouteGuide({
                         <Icon size={18} strokeWidth={2.4} />
                       </span>
                       <span className="route-guide-text">
-                        <strong>{step.text}</strong>
+                        <strong>{getStepText(step, lang)}</strong>
                         {step.name && <span className="route-guide-road">{step.name}</span>}
                       </span>
                       {step.distance > 0 && (
@@ -360,7 +367,7 @@ export default function RouteGuide({
             </ol>
           ) : (
             <div className="route-guide-empty">
-              상세 길안내를 불러오지 못했어요.
+              {t('guide.empty')}
             </div>
           )}
         </>

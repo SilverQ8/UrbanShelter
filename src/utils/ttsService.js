@@ -1,25 +1,32 @@
-// Web Speech API 기반 브라우저 내장 한국어 음성 안내 (TTS) 서비스
+// Web Speech API 기반 브라우저 내장 음성 안내 (TTS) 서비스 (한국어 / 영어 지원)
 // 별도 라이브러리 없이 100% 브라우저 순수 음성 합성 지원
+import { getLang } from './i18n';
 
 let ttsEnabled = true;
-let selectedVoice = null;
 
-// 한국어 음성(ko-KR) 초기화
-function initVoice() {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+// 현재 언어에 맞는 음성 선택
+function pickVoice(lang) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices();
-  selectedVoice = voices.find(v => v.lang.includes('ko') || v.lang.includes('KO')) || null;
+  const targetPrefix = lang === 'en' ? 'en' : 'ko';
+  return (
+    voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(`${targetPrefix}-`)) ||
+    voices.find((v) => v.lang && v.lang.toLowerCase().includes(targetPrefix)) ||
+    null
+  );
 }
 
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-  window.speechSynthesis.onvoiceschanged = initVoice;
-  initVoice();
+  window.speechSynthesis.onvoiceschanged = () => {
+    window.speechSynthesis.getVoices();
+  };
+  window.speechSynthesis.getVoices();
 }
 
 /**
- * 텍스트를 한국어 음성으로 출력
+ * 텍스트를 현재 선택된 언어 음성으로 출력
  * @param {string} text - 읽어줄 안내 문구
- * @param {Object} [options] - 옵션 (rate: 속도, pitch: 톤)
+ * @param {Object} [options] - 옵션 (rate: 속도, pitch: 톤, lang: 언어 재지정)
  */
 export function speakGuide(text, options = {}) {
   if (!ttsEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -28,13 +35,15 @@ export function speakGuide(text, options = {}) {
   try {
     window.speechSynthesis.cancel(); // 이전 음성 중단하고 최신 안내 우선 출력
 
+    const activeLang = options.lang === 'en' || options.lang === 'ko' ? options.lang : getLang();
     const utterance = new SpeechSynthesisUtterance(text.trim());
-    utterance.lang = 'ko-KR';
+    utterance.lang = activeLang === 'en' ? 'en-US' : 'ko-KR';
     utterance.rate = options.rate || 1.05; // 살짝 경쾌한 도보 안내 속도
     utterance.pitch = options.pitch || 1.0;
-    
-    if (selectedVoice) {
-      utterance.voice = selectedVoice;
+
+    const voice = pickVoice(activeLang);
+    if (voice) {
+      utterance.voice = voice;
     }
 
     window.speechSynthesis.speak(utterance);

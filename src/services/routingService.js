@@ -17,6 +17,7 @@ import rawCctvData from '../data/cctvRealData.json';
 import rawStreetlights from '../data/streetlightRealData.json';
 import { normalizeFacilityDataset } from '../utils/geoConverter';
 import { analyzeRouteStreetlightSafety } from './streetlightService';
+import { translate } from '../utils/i18n';
 
 const cctvsDataset = normalizeFacilityDataset(rawCctvData);
 const streetlightsDataset = normalizeFacilityDataset(rawStreetlights);
@@ -24,31 +25,37 @@ const streetlightsDataset = normalizeFacilityDataset(rawStreetlights);
 const WALKING_SPEED_METERS_PER_MIN = 75;
 
 const MODIFIER_TEXT = {
-  left: { text: '왼쪽으로 돌기', icon: 'left' },
-  right: { text: '오른쪽으로 돌기', icon: 'right' },
-  'slight left': { text: '왼쪽 방향으로 걷기', icon: 'slight-left' },
-  'slight right': { text: '오른쪽 방향으로 걷기', icon: 'slight-right' },
-  'sharp left': { text: '왼쪽으로 크게 돌기', icon: 'left' },
-  'sharp right': { text: '오른쪽으로 크게 돌기', icon: 'right' },
-  uturn: { text: '뒤로 돌아 걷기', icon: 'uturn' },
-  straight: { text: '계속 걷기', icon: 'straight' }
+  left: { text: '왼쪽으로 돌기', key: 'step.foot.left', icon: 'left' },
+  right: { text: '오른쪽으로 돌기', key: 'step.foot.right', icon: 'right' },
+  'slight left': { text: '왼쪽 방향으로 걷기', key: 'step.foot.slightLeft', icon: 'slight-left' },
+  'slight right': { text: '오른쪽 방향으로 걷기', key: 'step.foot.slightRight', icon: 'slight-right' },
+  'sharp left': { text: '왼쪽으로 크게 돌기', key: 'step.foot.sharpLeft', icon: 'left' },
+  'sharp right': { text: '오른쪽으로 크게 돌기', key: 'step.foot.sharpRight', icon: 'right' },
+  uturn: { text: '뒤로 돌아 걷기', key: 'step.foot.uturn', icon: 'uturn' },
+  straight: { text: '계속 걷기', key: 'step.foot.straight', icon: 'straight' }
 };
 
 /**
- * OSRM 경로 단계(steps)를 이용자가 읽기 쉬운 한국어 안내 목록으로 변환한다.
+ * OSRM 경로 단계(steps)를 이용자가 읽기 쉬운 안내 목록으로 변환한다.
  * 각 항목의 distance는 "이 지점에서 다음 지점까지" 걷는 거리(m)다.
  * 방향 변화가 없는 직진·도로명 변경 단계는 앞 단계의 거리에 합쳐 목록을 짧게 만든다.
  */
 const CAR_MODIFIER_TEXT = {
-  left: { text: '좌회전', icon: 'left' },
-  right: { text: '우회전', icon: 'right' },
-  'slight left': { text: '약간 좌측', icon: 'slight-left' },
-  'slight right': { text: '약간 우측', icon: 'slight-right' },
-  'sharp left': { text: '급좌회전', icon: 'left' },
-  'sharp right': { text: '급우회전', icon: 'right' },
-  uturn: { text: '유턴', icon: 'uturn' },
-  straight: { text: '직진', icon: 'straight' }
+  left: { text: '좌회전', key: 'step.car.left', icon: 'left' },
+  right: { text: '우회전', key: 'step.car.right', icon: 'right' },
+  'slight left': { text: '약간 좌측', key: 'step.car.slightLeft', icon: 'slight-left' },
+  'slight right': { text: '약간 우측', key: 'step.car.slightRight', icon: 'slight-right' },
+  'sharp left': { text: '급좌회전', key: 'step.car.sharpLeft', icon: 'left' },
+  'sharp right': { text: '급우회전', key: 'step.car.sharpRight', icon: 'right' },
+  uturn: { text: '유턴', key: 'step.car.uturn', icon: 'uturn' },
+  straight: { text: '직진', key: 'step.car.straight', icon: 'straight' }
 };
+
+export function getStepText(step, lang = null) {
+  if (!step) return '';
+  if (step.textKey) return translate(step.textKey, step.textVars || null, lang);
+  return step.text || '';
+}
 
 function buildGuideSteps(legs, profile = 'foot') {
   const textMap = profile === 'car' ? CAR_MODIFIER_TEXT : MODIFIER_TEXT;
@@ -62,7 +69,7 @@ function buildGuideSteps(legs, profile = 'foot') {
     const point = location ? [location[1], location[0]] : null;
 
     if (type === 'arrive') {
-      guide.push({ icon: 'arrive', text: '목적지 도착', name, distance: 0, point });
+      guide.push({ icon: 'arrive', text: '목적지 도착', textKey: 'step.arrive', name, distance: 0, point });
       return;
     }
 
@@ -76,17 +83,24 @@ function buildGuideSteps(legs, profile = 'foot') {
     }
 
     if (type === 'depart') {
-      guide.push({ icon: 'depart', text: '출발', name, distance, point });
+      guide.push({ icon: 'depart', text: '출발', textKey: 'step.depart', name, distance, point });
       return;
     }
 
     if (type === 'roundabout' || type === 'rotary') {
-      guide.push({ icon: 'straight', text: profile === 'car' ? '회전교차로 통과' : '교차로를 따라 걷기', name, distance, point });
+      guide.push({
+        icon: 'straight',
+        text: profile === 'car' ? '회전교차로 통과' : '교차로를 따라 걷기',
+        textKey: profile === 'car' ? 'step.car.roundabout' : 'step.foot.roundabout',
+        name,
+        distance,
+        point
+      });
       return;
     }
 
     const mapped = textMap[modifier] || textMap.straight;
-    guide.push({ icon: mapped.icon, text: mapped.text, name, distance, point });
+    guide.push({ icon: mapped.icon, text: mapped.text, textKey: mapped.key, name, distance, point });
   });
 
   return guide;

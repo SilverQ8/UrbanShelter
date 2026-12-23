@@ -1,5 +1,5 @@
 import { getSupabase } from '../_lib/supabase.js';
-import { isInvalidOceanCoordinate, getDistM } from '../_lib/geo.js';
+import { isInvalidOceanCoordinate } from '../_lib/geo.js';
 import { getCctvCache, resolveNearestDistrict } from '../_lib/data.js';
 
 const DEFAULT_CCTV_API_KEY = 'e31f1e8d7998a124bcc6e5e00fc8c0168c81a4af103391596998396af3c1baec';
@@ -10,7 +10,6 @@ const KAKAO_HEADERS = {
 };
 
 const harvestedCctvPool = new Map();
-const viewportRoadCctvCache = new Map();
 
 async function resolveKakaoLocalRegion(lat, lng) {
   try {
@@ -29,120 +28,6 @@ async function resolveKakaoLocalRegion(lat, lng) {
   } catch {
     return null;
   }
-}
-
-function interpolateRoadCctvs(ways, regionLabel, managerLabel) {
-  const cctvs = [];
-  const visitedKeys = new Set();
-  const intervalMeters = 68;
-
-  for (const w of ways) {
-    const geom = w.geometry;
-    if (!Array.isArray(geom) || geom.length < 2) continue;
-    const roadName = w.tags?.name && w.tags.name !== '보행로' ? w.tags.name : (regionLabel || '안심보행로');
-
-    let currentCarry = 0;
-    for (let i = 0; i < geom.length - 1; i++) {
-      const p1 = geom[i];
-      const p2 = geom[i + 1];
-      const segDist = getDistM(p1.lat, p1.lon, p2.lat, p2.lon);
-      if (segDist < 8) continue;
-
-      let distFromP1 = intervalMeters - currentCarry;
-      while (distFromP1 <= segDist) {
-        const ratio = distFromP1 / segDist;
-        const lat = Number((p1.lat + (p2.lat - p1.lat) * ratio).toFixed(6));
-        const lon = Number((p1.lon + (p2.lon - p1.lon) * ratio).toFixed(6));
-
-        if (!isInvalidOceanCoordinate(lat, lon)) {
-          const key = `${lat.toFixed(4)}_${lon.toFixed(4)}`;
-          if (!visitedKeys.has(key)) {
-            visitedKeys.add(key);
-            const id = `CCTV_ROAD_${w.id}_${cctvs.length + 1}`;
-            cctvs.push({
-              cctv_id: id,
-              id,
-              name: `${roadName} 방범 CCTV #${cctvs.length + 1}`,
-              address: roadName,
-              lat,
-              lng: lon,
-              purpose: '생활방범',
-              cameraCount: 2,
-              camera_count: 2,
-              manager: managerLabel || '관할 지자체 스마트도시과',
-              radius: 20
-            });
-          }
-        }
-        distFromP1 += intervalMeters;
-      }
-      currentCarry = segDist - (distFromP1 - intervalMeters);
-    }
-  }
-  return cctvs;
-}
-
-async function fetchRoadAlignedCctvs(minLat, minLng, maxLat, maxLng, regionInfo, districtInfo) {
-  const cacheKey = `${minLat.toFixed(3)}_${minLng.toFixed(3)}_${maxLat.toFixed(3)}_${maxLng.toFixed(3)}`;
-  if (viewportRoadCctvCache.has(cacheKey)) {
-    return viewportRoadCctvCache.get(cacheKey);
-  }
-
-  const cLat = (minLat + maxLat) / 2;
-  const cLng = (minLng + maxLng) / 2;
-  const latQ1 = minLat + (maxLat - minLat) * 0.28;
-  const latQ3 = minLat + (maxLat - minLat) * 0.72;
-  const lngQ1 = minLng + (maxLng - minLng) * 0.28;
-  const lngQ3 = minLng + (maxLng - minLng) * 0.72;
-
-  const osrmUrls = [
-    `https://router.project-osrm.org/route/v1/foot/${minLng},${cLat};${maxLng},${cLat}?overview=full&geometries=geojson`,
-    `https://router.project-osrm.org/route/v1/foot/${cLng},${minLat};${cLng},${maxLat}?overview=full&geometries=geojson`,
-    `https://router.project-osrm.org/route/v1/foot/${minLng},${latQ1};${maxLng},${latQ1}?overview=full&geometries=geojson`,
-    `https://router.project-osrm.org/route/v1/foot/${minLng},${latQ3};${maxLng},${latQ3}?overview=full&geometries=geojson`,
-    `https://router.project-osrm.org/route/v1/foot/${lngQ1},${minLat};${lngQ1},${maxLat}?overview=full&geometries=geojson`,
-    `https://router.project-osrm.org/route/v1/foot/${lngQ3},${minLat};${lngQ3},${maxLat}?overview=full&geometries=geojson`
-  ];
-
-  const defaultRoadLabel = regionInfo?.roadName || regionInfo?.dong || districtInfo?.name || '도심 보행로';
-  const managerLabel = regionInfo?.sigungu
-    ? `${regionInfo.sido} ${regionInfo.sigungu}청`.trim()
-    : (districtInfo?.name ? `${districtInfo.name} 관할기관` : '관할 지자체 통합관제센터');
-
-  const ways = [];
-  const osrmResults = await Promise.allSettled(
-    osrmUrls.map(async (url, i) => {
-      const resp = await fetch(url, { signal: AbortSignal.timeout(1400) });
-      if (!resp.ok) return null;
-      const json = await resp.json();
-      const coords = json.routes?.[0]?.geometry?.coordinates;
-      const stepName = json.routes?.[0]?.legs?.[0]?.steps?.[0]?.name;
-      const roadName = stepName && stepName.trim() ? stepName.trim() : defaultRoadLabel;
-      if (Array.isArray(coords) && coords.length > 1) {
-        return {
-          id: `OSRM_CCTV_${i}`,
-          tags: { name: roadName },
-          geometry: coords.map(c => ({ lat: c[1], lon: c[0] }))
-        };
-      }
-      return null;
-    })
-  );
-
-  for (const r of osrmResults) {
-    if (r.status === 'fulfilled' && r.value) {
-      ways.push(r.value);
-    }
-  }
-
-  if (ways.length > 0) {
-    const cctvs = interpolateRoadCctvs(ways, defaultRoadLabel, managerLabel);
-    if (cctvs.length > 0) {
-      viewportRoadCctvCache.set(cacheKey, cctvs);
-      return cctvs;
-    }
-  }
-  return [];
 }
 
 async function fetchGovCctvsSmart(lat, lng, apiKey, regionInfo) {

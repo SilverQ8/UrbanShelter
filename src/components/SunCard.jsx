@@ -1,8 +1,11 @@
 import React from 'react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 // 태양 고도·방위·자외선 정보 카드 (사이드바 아래쪽에 표시)
 export default function SunCard({ sunPos }) {
+  const { t } = useLanguage();
   if (!sunPos) return null;
+  const statusText = sunPos.sunStatusKey ? t(sunPos.sunStatusKey) : sunPos.sunStatus;
   return (
     <div className="glass-panel sun-card">
           {/* Rotating Sun Direction Dial */}
@@ -33,14 +36,14 @@ export default function SunCard({ sunPos }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#f59e0b' }}>
-                태양 고도 {sunPos.altitudeDeg}°
+                {t('sun.altitude', { deg: sunPos.altitudeDeg })}
               </span>
               <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                방위 {sunPos.azimuthDeg}°
+                {t('sun.azimuth', { deg: sunPos.azimuthDeg })}
               </span>
             </div>
             <div style={{ fontSize: '0.7rem', color: sunPos.uvEstimate >= 7 ? '#f43f5e' : '#34d399', fontWeight: 700 }}>
-              {sunPos.sunStatus} (자외선 {sunPos.uvEstimate})
+              {statusText} · {t('sun.uv', { uv: sunPos.uvEstimate })}
             </div>
           </div>
         </div>

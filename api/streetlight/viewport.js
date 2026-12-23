@@ -1,7 +1,7 @@
 import proj4 from 'proj4';
 import { getSupabase } from '../_lib/supabase.js';
-import { isInvalidOceanCoordinate, getDistM } from '../_lib/geo.js';
-import { getStreetlightCache, resolveNearestDistrict } from '../_lib/data.js';
+import { isInvalidOceanCoordinate } from '../_lib/geo.js';
+import { getStreetlightCache } from '../_lib/data.js';
 
 const KAKAO_KEY = process.env.VITE_KAKAO_MAP_API_KEY || 'c8d493c6110cd5e37a14a82a89e3690e';
 const KAKAO_HEADERS = {
@@ -73,143 +73,6 @@ async function fetchNationwideStreetlightsByEmd(emdCd, dongName) {
 
   nationwideDynamicCache.set(emdCd, items);
   return items;
-}
-
-async function resolveLocalRoadAndManager(lat, lng) {
-  try {
-    const url = `https://dapi.kakao.com/v2/local/geo/coord2address.json?x=${encodeURIComponent(lng)}&y=${encodeURIComponent(lat)}`;
-    const resp = await fetch(url, { headers: KAKAO_HEADERS, signal: AbortSignal.timeout(1200) });
-    if (!resp.ok) return null;
-    const json = await resp.json();
-    const doc = json?.documents?.[0];
-    if (!doc) return null;
-    const sido = doc.address?.region_1depth_name || '';
-    const sigungu = doc.address?.region_2depth_name || '';
-    const dong = doc.address?.region_3depth_name || '';
-    const roadName = doc.road_address?.road_name || dong || sigungu || '보행로';
-    const manager = sigungu ? `${sido} ${sigungu} 도로관리과`.trim() : '관할 지자체 도로관리과';
-    return { roadName, manager };
-  } catch {
-    return null;
-  }
-}
-
-function interpolateRoadStreetlights(ways, defaultRoadName = '보행로', defaultManager = '관할 지자체 도로관리과') {
-  const lights = [];
-  const visitedCoordKeys = new Set();
-
-  for (const w of ways) {
-    const geom = w.geometry;
-    if (!Array.isArray(geom) || geom.length < 2) continue;
-
-    const rawName = w.tags?.name || '';
-    const roadName = rawName && rawName !== '보행로' ? rawName : defaultRoadName;
-    const hwType = w.tags?.highway || '';
-    const isMain = ['primary', 'secondary', 'tertiary'].includes(hwType);
-    const intervalMeters = isMain ? 55 : 45;
-
-    let currentCarry = 0;
-    for (let i = 0; i < geom.length - 1; i++) {
-      const p1 = geom[i];
-      const p2 = geom[i + 1];
-      const segDist = getDistM(p1.lat, p1.lon, p2.lat, p2.lon);
-      if (segDist < 5) continue;
-
-      let distFromP1 = intervalMeters - currentCarry;
-      while (distFromP1 <= segDist) {
-        const ratio = distFromP1 / segDist;
-        const lat = Number((p1.lat + (p2.lat - p1.lat) * ratio).toFixed(6));
-        const lon = Number((p1.lon + (p2.lon - p1.lon) * ratio).toFixed(6));
-
-        if (!isInvalidOceanCoordinate(lat, lon)) {
-          const key = `${lat.toFixed(4)}_${lon.toFixed(4)}`;
-          if (!visitedCoordKeys.has(key)) {
-            visitedCoordKeys.add(key);
-            lights.push({
-              id: `SL_ROAD_${w.id}_${lights.length + 1}`,
-              name: `${roadName} 가로등 #${lights.length + 1}`,
-              address: roadName,
-              lat,
-              lng: lon,
-              type: roadName.includes('해변') ? 'coastal_led' : 'smart_led',
-              lumens: isMain ? 9000 : 7500,
-              radius: 15,
-              manager: defaultManager
-            });
-          }
-        }
-        distFromP1 += intervalMeters;
-      }
-      currentCarry = segDist - (distFromP1 - intervalMeters);
-    }
-  }
-  return lights;
-}
-
-const viewportRoadCache = new Map();
-
-async function fetchOsmRoadStreetlights(minLat, minLng, maxLat, maxLng) {
-  const cacheKey = `${minLat.toFixed(3)}_${minLng.toFixed(3)}_${maxLat.toFixed(3)}_${maxLng.toFixed(3)}`;
-  if (viewportRoadCache.has(cacheKey)) {
-    return viewportRoadCache.get(cacheKey);
-  }
-
-  const cLat = (minLat + maxLat) / 2;
-  const cLng = (minLng + maxLng) / 2;
-  const latQ1 = minLat + (maxLat - minLat) * 0.25;
-  const latQ3 = minLat + (maxLat - minLat) * 0.75;
-  const lngQ1 = minLng + (maxLng - minLng) * 0.25;
-  const lngQ3 = minLng + (maxLng - minLng) * 0.75;
-
-  // 화면 전체 도로망(상·중·하 가로축 + 좌·중·우 세로축 + 대각선)을 커버하는 8개 보행 축 병렬 추출
-  const osrmUrls = [
-    `https://router.project-osrm.org/route/v1/foot/${minLng},${cLat};${maxLng},${cLat}?overview=full&geometries=geojson`,
-    `https://router.project-osrm.org/route/v1/foot/${minLng},${latQ1};${maxLng},${latQ1}?overview=full&geometries=geojson`,
-    `https://router.project-osrm.org/route/v1/foot/${minLng},${latQ3};${maxLng},${latQ3}?overview=full&geometries=geojson`,
-    `https://router.project-osrm.org/route/v1/foot/${cLng},${minLat};${cLng},${maxLat}?overview=full&geometries=geojson`,
-    `https://router.project-osrm.org/route/v1/foot/${lngQ1},${minLat};${lngQ1},${maxLat}?overview=full&geometries=geojson`,
-    `https://router.project-osrm.org/route/v1/foot/${lngQ3},${minLat};${lngQ3},${maxLat}?overview=full&geometries=geojson`,
-    `https://router.project-osrm.org/route/v1/foot/${minLng},${minLat};${maxLng},${maxLat}?overview=full&geometries=geojson`,
-    `https://router.project-osrm.org/route/v1/foot/${minLng},${maxLat};${maxLng},${minLat}?overview=full&geometries=geojson`
-  ];
-
-  const [localInfo, ...osrmResults] = await Promise.all([
-    resolveLocalRoadAndManager(cLat, cLng),
-    ...osrmUrls.map(async (url, i) => {
-      try {
-        const resp = await fetch(url, { signal: AbortSignal.timeout(1500) });
-        if (!resp.ok) return null;
-        const json = await resp.json();
-        const coords = json.routes?.[0]?.geometry?.coordinates;
-        const roadName = json.routes?.[0]?.legs?.[0]?.steps?.[0]?.name || '';
-        if (Array.isArray(coords) && coords.length > 1) {
-          return {
-            id: `OSRM_ROAD_${i}`,
-            tags: { name: roadName, highway: 'residential' },
-            geometry: coords.map(c => ({ lat: c[1], lon: c[0] }))
-          };
-        }
-      } catch {
-        // ignore
-      }
-      return null;
-    })
-  ]);
-
-  const ways = osrmResults.filter(Boolean);
-  const district = resolveNearestDistrict(cLat, cLng);
-  const defaultRoadName = localInfo?.roadName || district?.name || '안심보행로';
-  const defaultManager = localInfo?.manager || (district?.name ? `${district.name} 도로관리과` : '관할 지자체 도로관리과');
-
-  if (ways.length > 0) {
-    const lights = interpolateRoadStreetlights(ways, defaultRoadName, defaultManager);
-    if (lights.length > 0) {
-      viewportRoadCache.set(cacheKey, lights);
-      return lights;
-    }
-  }
-
-  return [];
 }
 
 export default async function handler(req, res) {
@@ -316,22 +179,7 @@ export default async function handler(req, res) {
     }
   }
 
-  // 4. 전국 음영지역 완전 방지: 실제 공공데이터가 전무하거나 부족한 지역의 경우 OSM 보행 도로망 기반 자동 보완
-  if (matches.length < 20 && minLat && maxLat && minLng && maxLng) {
-    try {
-      const osmRoadLights = await fetchOsmRoadStreetlights(minLat, minLng, maxLat, maxLng);
-      for (const ol of osmRoadLights) {
-        if (!existingIds.has(ol.id)) {
-          matches.push(ol);
-          existingIds.add(ol.id);
-        }
-      }
-    } catch {
-      // ignore
-    }
-  }
-
-  // Strict Viewport Bounding Box Filtering
+  // Strict Viewport Bounding Box Filtering (실제 공공데이터만 반환)
   if (minLat && maxLat && minLng && maxLng) {
     matches = matches.filter(s =>
       s.lat >= minLat && s.lat <= maxLat && s.lng >= minLng && s.lng <= maxLng && !isInvalidOceanCoordinate(s.lat, s.lng)

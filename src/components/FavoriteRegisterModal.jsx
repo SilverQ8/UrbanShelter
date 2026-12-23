@@ -2,12 +2,13 @@ import React, { useState, useRef, useEffect } from 'react';
 import { X, Search, Home, Building2, GraduationCap, Star, MapPin, Loader2, Check } from 'lucide-react';
 import { searchAddressLive } from '../services/addressService';
 import { setPresetFavorite, addCustomFavorite } from '../utils/favorites';
+import { useLanguage } from '../contexts/LanguageContext';
 
 const TYPE_CONFIG = {
-  home: { label: '집', icon: Home, color: '#38bdf8', hint: '우리 집 주소나 아파트·건물명을 검색해 주세요' },
-  work: { label: '직장', icon: Building2, color: '#f59e0b', hint: '회사나 직장 건물명, 도로명을 검색해 주세요' },
-  school: { label: '학교', icon: GraduationCap, color: '#10b981', hint: '학교나 대학교 캠퍼스 이름을 검색해 주세요' },
-  custom: { label: '즐겨찾기', icon: Star, color: '#a78bfa', hint: '자주 찾는 장소 이름이나 주소를 검색해 주세요' }
+  home: { labelKey: 'fav.home', hintKey: 'fav.homeHint', icon: Home, color: '#38bdf8' },
+  work: { labelKey: 'fav.work', hintKey: 'fav.workHint', icon: Building2, color: '#f59e0b' },
+  school: { labelKey: 'fav.school', hintKey: 'fav.schoolHint', icon: GraduationCap, color: '#10b981' },
+  custom: { labelKey: 'fav.custom', hintKey: 'fav.customHint', icon: Star, color: '#a78bfa' }
 };
 
 export default function FavoriteRegisterModal({
@@ -17,6 +18,7 @@ export default function FavoriteRegisterModal({
   onSaved,
   onClose
 }) {
+  const { t } = useLanguage();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -25,6 +27,7 @@ export default function FavoriteRegisterModal({
   const inputRef = useRef(null);
 
   const cfg = TYPE_CONFIG[selectedType] || TYPE_CONFIG.home;
+  const cfgLabel = t(cfg.labelKey);
   const IconComponent = cfg.icon;
 
   useEffect(() => {
@@ -87,14 +90,14 @@ export default function FavoriteRegisterModal({
             </div>
             <div>
               <h2 id="fav-modal-title" className="onboarding-title" style={{ margin: 0, fontSize: '1.18rem' }}>
-                {initialPlace ? '즐겨찾기 장소 등록' : `'${cfg.label}' 위치 등록`}
+                {initialPlace ? t('fav.registerTitleInitial') : t('fav.registerTitleType', { label: cfgLabel })}
               </h2>
               <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                {initialPlace ? '원하는 항목을 선택하여 등록하세요' : cfg.hint}
+                {initialPlace ? t('fav.registerSubInitial') : t(cfg.hintKey)}
               </p>
             </div>
           </div>
-          <button type="button" className="settings-close" onClick={onClose} aria-label="닫기">
+          <button type="button" className="settings-close" onClick={onClose} aria-label={t('common.close')}>
             <X size={20} />
           </button>
         </div>
@@ -111,7 +114,7 @@ export default function FavoriteRegisterModal({
             </div>
 
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '14px 0 8px' }}>
-              어떤 장소로 등록할까요?
+              {t('fav.chooseTypePrompt')}
             </p>
 
             <div className="fav-type-selection-grid">
@@ -121,7 +124,7 @@ export default function FavoriteRegisterModal({
                 onClick={() => handleSaveInitialPlace('home')}
               >
                 <Home size={18} color="#38bdf8" />
-                <span>집</span>
+                <span>{t('fav.home')}</span>
               </button>
               <button
                 type="button"
@@ -129,7 +132,7 @@ export default function FavoriteRegisterModal({
                 onClick={() => handleSaveInitialPlace('work')}
               >
                 <Building2 size={18} color="#f59e0b" />
-                <span>직장</span>
+                <span>{t('fav.work')}</span>
               </button>
               <button
                 type="button"
@@ -137,7 +140,7 @@ export default function FavoriteRegisterModal({
                 onClick={() => handleSaveInitialPlace('school')}
               >
                 <GraduationCap size={18} color="#10b981" />
-                <span>학교</span>
+                <span>{t('fav.school')}</span>
               </button>
               <button
                 type="button"
@@ -145,7 +148,7 @@ export default function FavoriteRegisterModal({
                 onClick={() => handleSaveInitialPlace('custom')}
               >
                 <Star size={18} color="#a78bfa" />
-                <span>일반 즐겨찾기</span>
+                <span>{t('fav.customFull')}</span>
               </button>
             </div>
           </div>
@@ -166,7 +169,7 @@ export default function FavoriteRegisterModal({
                     onClick={() => setSelectedType(tKey)}
                   >
                     <TIcon size={14} />
-                    <span>{tCfg.label}</span>
+                    <span>{t(tCfg.labelKey)}</span>
                   </button>
                 );
               })}
@@ -178,7 +181,7 @@ export default function FavoriteRegisterModal({
               <input
                 ref={inputRef}
                 type="text"
-                placeholder={`${cfg.label} 주소 또는 건물명 검색 (예: 해운대자이, 구남로)`}
+                placeholder={t('fav.searchPlaceholder', { label: cfgLabel })}
                 value={query}
                 onChange={handleQueryChange}
                 className="fav-input"
@@ -225,17 +228,17 @@ export default function FavoriteRegisterModal({
                         handleSelectPlace(place);
                       }}
                     >
-                      <Check size={14} /> 선택
+                      <Check size={14} /> {t('common.select')}
                     </button>
                   </div>
                 ))
               ) : query.trim().length > 0 && !isSearching ? (
                 <div className="fav-empty-hint">
-                  <span>검색 결과가 없습니다. 도로명이나 정확한 건물명을 입력해 보세요.</span>
+                  <span>{t('fav.emptyNoResult')}</span>
                 </div>
               ) : (
                 <div className="fav-empty-hint">
-                  <span>검색창에 주소나 건물명을 입력하시면 실시간 결과가 나타납니다.</span>
+                  <span>{t('fav.emptyPrompt')}</span>
                 </div>
               )}
             </div>

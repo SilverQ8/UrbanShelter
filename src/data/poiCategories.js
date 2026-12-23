@@ -1,4 +1,5 @@
 // 지도에 선택해서 볼 수 있는 주변 장소 종류. 지도 타일(OpenFreeMap)의 poi 레이어 class/subclass로 구분한다.
+import { translate } from '../utils/i18n';
 
 export const POI_CATEGORIES = [
   { id: 'hospital', label: '병원', emoji: '🏥', color: '#ef4444', classes: ['hospital', 'dentist', 'doctors'], match: (c) => c.class === 'hospital' || c.class === 'dentist' || c.class === 'doctors' },
@@ -11,6 +12,10 @@ export const POI_CATEGORIES = [
   { id: 'subway', label: '지하철', emoji: '🚇', color: '#7c3aed', classes: ['railway'], subclasses: ['subway_entrance'], match: (c) => c.subclass === 'subway_entrance' || c.class === 'railway' },
   { id: 'cafe', label: '카페', emoji: '☕', color: '#92400e', classes: ['cafe'], match: (c) => c.class === 'cafe' }
 ];
+
+export function getPoiCategoryLabel(id, lang) {
+  return translate(`poi.cat.${id}`, null, lang);
+}
 
 export function categorizePoi(props) {
   const c = { class: props.class, subclass: props.subclass };

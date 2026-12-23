@@ -26,7 +26,8 @@ import { NODES } from '../data/urbanNetwork';
 import { findNearestNode } from '../engine/routingEngine';
 import { searchAddressLive } from '../services/addressService';
 import { formatDistance, formatDuration } from '../utils/format';
-import { SPEED_LEVELS, getAllSpeedLevels } from '../utils/profile';
+import { getAllSpeedLevels } from '../utils/profile';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   loadFavorites,
   setPresetFavorite,
@@ -72,6 +73,8 @@ export default function RouteSearch({
   guideOpen = false,
   onCollapseMobile
 }) {
+  const { lang, t } = useLanguage();
+  const speedLevels = getAllSpeedLevels(null, lang);
   const [startQuery, setStartQuery] = useState('');
   const [destQuery, setDestQuery] = useState('');
   const [startResults, setStartResults] = useState([]);
@@ -143,7 +146,7 @@ export default function RouteSearch({
       removePresetFavorite(type);
     }
     setFavorites(loadFavorites());
-    showToast('즐겨찾기에서 삭제되었습니다.');
+    showToast(t('fav.deletedToast'));
   };
 
   const handleOpenFavRegister = (presetType = 'home', initialPlace = null) => {
@@ -353,8 +356,8 @@ export default function RouteSearch({
     if (userGps) {
       if (setStartPoint) {
         setStartPoint({
-          name: '내 현재 위치 (GPS)',
-          roadAddress: '실시간 GPS 위치',
+          name: t('common.gpsName'),
+          roadAddress: t('common.gpsAddress'),
           lat: userGps.lat,
           lng: userGps.lng
         });
@@ -362,7 +365,7 @@ export default function RouteSearch({
       const nearestId = findNearestNode(userGps.lat, userGps.lng);
       if (nearestId) {
         setStartNodeId(nearestId);
-        setStartQuery(NODES[nearestId]?.roadAddress || '내 현재 위치 (GPS)');
+        setStartQuery(NODES[nearestId]?.roadAddress || t('common.gpsName'));
         setActiveDropdown(null);
       }
     } else {
@@ -372,20 +375,23 @@ export default function RouteSearch({
 
   // 자주 가는 장소 (즐겨찾기) 드롭다운 뷰
   const renderFavoritesDropdown = (targetField) => {
+    const homeLabel = t('fav.home');
+    const workLabel = t('fav.work');
+    const schoolLabel = t('fav.school');
     return (
       <div className="fav-dropdown-inner">
         <div className="dropdown-native-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Star size={13} color="#f59e0b" fill="#f59e0b" />
             <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-main)' }}>
-              자주 가는 장소 (즐겨찾기)
+              {t('fav.dropdownTitle')}
             </span>
           </div>
           <button
             type="button"
             className="dropdown-close-btn"
             onClick={() => setActiveDropdown(null)}
-            title="닫기"
+            title={t('common.close')}
           >
             <X size={12} />
           </button>
@@ -405,15 +411,15 @@ export default function RouteSearch({
             </div>
             <div className="fav-preset-content">
               <div className="fav-preset-title-row">
-                <span className="fav-preset-tag home">집</span>
+                <span className="fav-preset-tag home">{homeLabel}</span>
                 <span className="fav-preset-name">
-                  {favorites.home ? favorites.home.name : '집 등록하기'}
+                  {favorites.home ? favorites.home.name : t('fav.registerAction', { label: homeLabel })}
                 </span>
               </div>
               {favorites.home ? (
                 <span className="fav-preset-addr">{favorites.home.roadAddress}</span>
               ) : (
-                <span className="fav-preset-sub-hint">자주 가는 집 등록</span>
+                <span className="fav-preset-sub-hint">{t('fav.subHint', { label: homeLabel })}</span>
               )}
             </div>
             {favorites.home ? (
@@ -424,12 +430,12 @@ export default function RouteSearch({
                   e.stopPropagation();
                   handleDeleteFavorite('home');
                 }}
-                title="집 등록 삭제"
+                title={t('fav.deleteTitle', { label: homeLabel })}
               >
                 <X size={13} />
               </button>
             ) : (
-              <span className="fav-add-badge"><Plus size={11} /> 등록</span>
+              <span className="fav-add-badge"><Plus size={11} /> {t('common.register')}</span>
             )}
           </div>
 
@@ -446,15 +452,15 @@ export default function RouteSearch({
             </div>
             <div className="fav-preset-content">
               <div className="fav-preset-title-row">
-                <span className="fav-preset-tag work">직장</span>
+                <span className="fav-preset-tag work">{workLabel}</span>
                 <span className="fav-preset-name">
-                  {favorites.work ? favorites.work.name : '직장 등록하기'}
+                  {favorites.work ? favorites.work.name : t('fav.registerAction', { label: workLabel })}
                 </span>
               </div>
               {favorites.work ? (
                 <span className="fav-preset-addr">{favorites.work.roadAddress}</span>
               ) : (
-                <span className="fav-preset-sub-hint">자주 가는 직장 등록</span>
+                <span className="fav-preset-sub-hint">{t('fav.subHint', { label: workLabel })}</span>
               )}
             </div>
             {favorites.work ? (
@@ -465,12 +471,12 @@ export default function RouteSearch({
                   e.stopPropagation();
                   handleDeleteFavorite('work');
                 }}
-                title="직장 등록 삭제"
+                title={t('fav.deleteTitle', { label: workLabel })}
               >
                 <X size={13} />
               </button>
             ) : (
-              <span className="fav-add-badge"><Plus size={11} /> 등록</span>
+              <span className="fav-add-badge"><Plus size={11} /> {t('common.register')}</span>
             )}
           </div>
 
@@ -487,15 +493,15 @@ export default function RouteSearch({
             </div>
             <div className="fav-preset-content">
               <div className="fav-preset-title-row">
-                <span className="fav-preset-tag school">학교</span>
+                <span className="fav-preset-tag school">{schoolLabel}</span>
                 <span className="fav-preset-name">
-                  {favorites.school ? favorites.school.name : '학교 등록하기'}
+                  {favorites.school ? favorites.school.name : t('fav.registerAction', { label: schoolLabel })}
                 </span>
               </div>
               {favorites.school ? (
                 <span className="fav-preset-addr">{favorites.school.roadAddress}</span>
               ) : (
-                <span className="fav-preset-sub-hint">자주 가는 학교 등록</span>
+                <span className="fav-preset-sub-hint">{t('fav.subHint', { label: schoolLabel })}</span>
               )}
             </div>
             {favorites.school ? (
@@ -506,19 +512,19 @@ export default function RouteSearch({
                   e.stopPropagation();
                   handleDeleteFavorite('school');
                 }}
-                title="학교 등록 삭제"
+                title={t('fav.deleteTitle', { label: schoolLabel })}
               >
                 <X size={13} />
               </button>
             ) : (
-              <span className="fav-add-badge"><Plus size={11} /> 등록</span>
+              <span className="fav-add-badge"><Plus size={11} /> {t('common.register')}</span>
             )}
           </div>
 
           {/* 일반 즐겨찾기 목록 */}
           {favorites.custom && favorites.custom.length > 0 && (
             <div className="fav-custom-section">
-              <span className="fav-custom-section-title">⭐ 일반 즐겨찾기</span>
+              <span className="fav-custom-section-title">⭐ {t('fav.customFull')}</span>
               {favorites.custom.map((cust) => (
                 <div
                   key={cust.id}
@@ -539,7 +545,7 @@ export default function RouteSearch({
                       e.stopPropagation();
                       handleDeleteFavorite('custom', cust.id);
                     }}
-                    title="즐겨찾기 삭제"
+                    title={t('fav.deleteCustomTitle')}
                   >
                     <X size={13} />
                   </button>
@@ -550,7 +556,7 @@ export default function RouteSearch({
         </div>
 
         <div className="fav-dropdown-footer-hint">
-          💡 장소를 검색하고 <strong>⭐(즐겨찾기)</strong>를 누르면 언제든 집, 직장, 학교로 저장할 수 있어요.
+          {t('fav.footerHintPre')}<strong>{t('fav.footerHintStrong')}</strong>{t('fav.footerHintPost')}
         </div>
       </div>
     );
@@ -564,11 +570,11 @@ export default function RouteSearch({
         onClick={onCollapseMobile}
         role="button"
         tabIndex={0}
-        aria-label="지도 넓게 보기 (검색창 닫기)"
+        aria-label={t('search.collapseAria')}
       >
         <div className="mobile-handle-pill" />
         <div className="mobile-handle-content">
-          <span className="mobile-handle-title">지도 넓게 보기 (접기)</span>
+          <span className="mobile-handle-title">{t('search.collapseLabel')}</span>
           <ChevronDown size={18} />
         </div>
       </div>
@@ -590,17 +596,17 @@ export default function RouteSearch({
             <Navigation size={13} />
           </div>
           <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-main)' }}>
-            길찾기
+            {t('search.heading')}
           </span>
         </div>
 
         <button
           onClick={onRequestGps}
           className="gps-refresh-btn"
-          title="GPS 위치 새로고침"
+          title={t('search.gpsTitle')}
         >
           <Crosshair size={13} className={gpsStatus === 'loading' ? 'spin-anim' : ''} />
-          <span>{gpsStatus === 'active' ? 'GPS 연동됨' : '내 위치'}</span>
+          <span>{gpsStatus === 'active' ? t('search.gpsActive') : t('search.gpsBtn')}</span>
         </button>
       </div>
 
@@ -608,7 +614,7 @@ export default function RouteSearch({
 
       {/* Quick Favorites Shortcut Chips */}
       <div className="fav-quick-chips-bar">
-        <span className="fav-quick-label">즐겨찾기:</span>
+        <span className="fav-quick-label">{t('fav.label')}</span>
         <button
           type="button"
           className={`fav-quick-chip ${favorites.home ? 'registered' : ''}`}
@@ -616,10 +622,10 @@ export default function RouteSearch({
             if (favorites.home) handleSelectFavorite(favorites.home, activeDropdown || 'dest');
             else handleOpenFavRegister('home');
           }}
-          title={favorites.home ? `집: ${favorites.home.name} (클릭하여 설정)` : '집 등록하기'}
+          title={favorites.home ? t('fav.chipSetTitle', { label: t('fav.home'), name: favorites.home.name }) : t('fav.registerAction', { label: t('fav.home') })}
         >
           <Home size={12} color="#38bdf8" />
-          <span>{favorites.home ? '집' : '+ 집'}</span>
+          <span>{favorites.home ? t('fav.home') : `+ ${t('fav.home')}`}</span>
         </button>
 
         <button
@@ -629,10 +635,10 @@ export default function RouteSearch({
             if (favorites.work) handleSelectFavorite(favorites.work, activeDropdown || 'dest');
             else handleOpenFavRegister('work');
           }}
-          title={favorites.work ? `직장: ${favorites.work.name} (클릭하여 설정)` : '직장 등록하기'}
+          title={favorites.work ? t('fav.chipSetTitle', { label: t('fav.work'), name: favorites.work.name }) : t('fav.registerAction', { label: t('fav.work') })}
         >
           <Building2 size={12} color="#f59e0b" />
-          <span>{favorites.work ? '직장' : '+ 직장'}</span>
+          <span>{favorites.work ? t('fav.work') : `+ ${t('fav.work')}`}</span>
         </button>
 
         <button
@@ -642,10 +648,10 @@ export default function RouteSearch({
             if (favorites.school) handleSelectFavorite(favorites.school, activeDropdown || 'dest');
             else handleOpenFavRegister('school');
           }}
-          title={favorites.school ? `학교: ${favorites.school.name} (클릭하여 설정)` : '학교 등록하기'}
+          title={favorites.school ? t('fav.chipSetTitle', { label: t('fav.school'), name: favorites.school.name }) : t('fav.registerAction', { label: t('fav.school') })}
         >
           <GraduationCap size={12} color="#10b981" />
-          <span>{favorites.school ? '학교' : '+ 학교'}</span>
+          <span>{favorites.school ? t('fav.school') : `+ ${t('fav.school')}`}</span>
         </button>
 
         {favorites.custom && favorites.custom.length > 0 && (
@@ -655,7 +661,7 @@ export default function RouteSearch({
             onClick={() => {
               handleSelectFavorite(favorites.custom[0], activeDropdown || 'dest');
             }}
-            title={`⭐ ${favorites.custom[0].name} (클릭하여 설정)`}
+            title={t('fav.chipCustomTitle', { name: favorites.custom[0].name })}
           >
             <Star size={11} color="#a78bfa" />
             <span>{favorites.custom[0].name.slice(0, 5)}</span>
@@ -670,7 +676,7 @@ export default function RouteSearch({
           <div className="input-indicator green-dot" />
           <div className="input-content" style={{ position: 'relative' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span className="input-label">출발지</span>
+              <span className="input-label">{t('common.start')}</span>
               <button
                 onClick={handleUseGpsAsStart}
                 style={{
@@ -686,7 +692,7 @@ export default function RouteSearch({
                 }}
               >
                 <Crosshair size={10} />
-                <span>GPS 내 위치</span>
+                <span>{t('search.gpsStart')}</span>
               </button>
             </div>
 
@@ -694,7 +700,7 @@ export default function RouteSearch({
               <input
                 ref={startInputRef}
                 type="text"
-                placeholder="출발지 검색 (건물명·도로명)"
+                placeholder={t('search.startPlaceholder')}
                 value={startQuery}
                 onChange={handleStartChange}
                 onKeyDown={handleStartKeyDown}
@@ -710,7 +716,7 @@ export default function RouteSearch({
                     size={14}
                     className="clear-icon"
                     onClick={handleClearStart}
-                    title="입력 지우기"
+                    title={t('search.clearTitle')}
                   />
                 ) : (
                   <Search size={14} color="var(--text-muted)" />
@@ -729,15 +735,15 @@ export default function RouteSearch({
                     <div className="dropdown-native-header">
                       <div className="dropdown-header-title">
                         <Search size={13} color="var(--accent-cyan)" />
-                        <span>검색 결과 ({startResults.length}건)</span>
+                        <span>{t('search.resultsTitle', { count: startResults.length })}</span>
                       </div>
                       <div className="dropdown-header-actions">
-                        <span className="dropdown-hint-text">↑↓ 선택</span>
+                        <span className="dropdown-hint-text">{t('search.arrowHint')}</span>
                         <button
                           type="button"
                           className="dropdown-close-btn"
                           onClick={() => setActiveDropdown(null)}
-                          title="닫기"
+                          title={t('common.close')}
                         >
                           <X size={13} />
                         </button>
@@ -760,7 +766,7 @@ export default function RouteSearch({
                                 <span className="place-item-name" title={place.name}>{place.name}</span>
                                 <div className="place-item-actions">
                                   {place.distanceText && (
-                                    <span className="place-item-dist" title="현재 위치로부터의 거리">{place.distanceText}</span>
+                                    <span className="place-item-dist" title={t('search.distFromHere')}>{place.distanceText}</span>
                                   )}
                                   <button
                                     type="button"
@@ -769,7 +775,7 @@ export default function RouteSearch({
                                       e.stopPropagation();
                                       handleOpenFavRegister('home', place);
                                     }}
-                                    title="즐겨찾기(집·직장·학교)에 저장"
+                                    title={t('search.saveFavTitle')}
                                   >
                                     <Star size={12} color="#f59e0b" />
                                   </button>
@@ -782,7 +788,7 @@ export default function RouteSearch({
                                 <span className="place-item-addr" title={place.roadAddress}>{place.roadAddress}</span>
                                 {selectedIndex === idx && (
                                   <span className="select-enter-hint">
-                                    <CornerDownLeft size={10} /> 선택
+                                    <CornerDownLeft size={10} /> {t('common.select')}
                                   </span>
                                 )}
                               </div>
@@ -794,13 +800,13 @@ export default function RouteSearch({
                           {isSearching ? (
                             <div className="dropdown-loading-wrap">
                               <Loader2 size={15} className="spin-anim" />
-                              <span>장소 검색 중...</span>
+                              <span>{t('search.searching')}</span>
                             </div>
                           ) : (
                             <div className="dropdown-empty-wrap">
-                              <p className="empty-title">일치하는 검색 결과가 없습니다.</p>
+                              <p className="empty-title">{t('search.noResults')}</p>
                               <p className="empty-desc">
-                                건물명(예: 해운대자이, 센텀신세계)이나 도로명(구남로 20)을 입력해 보세요.
+                                {t('search.noResultsDesc')}
                               </p>
                             </div>
                           )}
@@ -819,10 +825,10 @@ export default function RouteSearch({
           <button
             onClick={handleSwapLocations}
             className="swap-locations-btn"
-            title="출발지와 도착지 위치 바꾸기"
+            title={t('search.swapTitle')}
           >
             <ArrowUpDown size={13} />
-            <span>출발·도착지 맞바꾸기</span>
+            <span>{t('search.swapLabel')}</span>
           </button>
         </div>
 
@@ -831,14 +837,14 @@ export default function RouteSearch({
           <div className="input-indicator red-dot" />
           <div className="input-content" style={{ position: 'relative' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span className="input-label">도착지</span>
+              <span className="input-label">{t('common.target')}</span>
             </div>
 
             <div className="search-input-wrapper">
               <input
                 ref={destInputRef}
                 type="text"
-                placeholder="도착지 검색 (건물명·도로명)"
+                placeholder={t('search.destPlaceholder')}
                 value={destQuery}
                 onChange={handleDestChange}
                 onKeyDown={handleDestKeyDown}
@@ -854,7 +860,7 @@ export default function RouteSearch({
                     size={14}
                     className="clear-icon"
                     onClick={handleClearDest}
-                    title="입력 지우기"
+                    title={t('search.clearTitle')}
                   />
                 ) : (
                   <Search size={14} color="var(--text-muted)" />
@@ -873,15 +879,15 @@ export default function RouteSearch({
                     <div className="dropdown-native-header">
                       <div className="dropdown-header-title">
                         <Search size={13} color="var(--accent-rose)" />
-                        <span>검색 결과 ({destResults.length}건)</span>
+                        <span>{t('search.resultsTitle', { count: destResults.length })}</span>
                       </div>
                       <div className="dropdown-header-actions">
-                        <span className="dropdown-hint-text">↑↓ 선택</span>
+                        <span className="dropdown-hint-text">{t('search.arrowHint')}</span>
                         <button
                           type="button"
                           className="dropdown-close-btn"
                           onClick={() => setActiveDropdown(null)}
-                          title="닫기"
+                          title={t('common.close')}
                         >
                           <X size={13} />
                         </button>
@@ -904,7 +910,7 @@ export default function RouteSearch({
                                 <span className="place-item-name" title={place.name}>{place.name}</span>
                                 <div className="place-item-actions">
                                   {place.distanceText && (
-                                    <span className="place-item-dist" title="출발지/현재 위치로부터의 거리">{place.distanceText}</span>
+                                    <span className="place-item-dist" title={t('search.distFromStart')}>{place.distanceText}</span>
                                   )}
                                   <button
                                     type="button"
@@ -913,7 +919,7 @@ export default function RouteSearch({
                                       e.stopPropagation();
                                       handleOpenFavRegister('work', place);
                                     }}
-                                    title="즐겨찾기(집·직장·학교)에 저장"
+                                    title={t('search.saveFavTitle')}
                                   >
                                     <Star size={12} color="#f59e0b" />
                                   </button>
@@ -926,7 +932,7 @@ export default function RouteSearch({
                                 <span className="place-item-addr" title={place.roadAddress}>{place.roadAddress}</span>
                                 {selectedIndex === idx && (
                                   <span className="select-enter-hint">
-                                    <CornerDownLeft size={10} /> 선택
+                                    <CornerDownLeft size={10} /> {t('common.select')}
                                   </span>
                                 )}
                               </div>
@@ -938,13 +944,13 @@ export default function RouteSearch({
                           {isSearching ? (
                             <div className="dropdown-loading-wrap">
                               <Loader2 size={15} className="spin-anim" />
-                              <span>장소 검색 중...</span>
+                              <span>{t('search.searching')}</span>
                             </div>
                           ) : (
                             <div className="dropdown-empty-wrap">
-                              <p className="empty-title">일치하는 검색 결과가 없습니다.</p>
+                              <p className="empty-title">{t('search.noResults')}</p>
                               <p className="empty-desc">
-                                건물명(예: 해운대자이, 센텀신세계)이나 도로명(구남로 20)을 입력해 보세요.
+                                {t('search.noResultsDesc')}
                               </p>
                             </div>
                           )}
@@ -970,7 +976,7 @@ export default function RouteSearch({
           gap: '6px'
         }}>
           <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-            경로 비교
+            {t('search.compareHeading')}
           </div>
           {travelMode === 'foot' && onChangeWalkSpeed && (
             <div
@@ -986,9 +992,9 @@ export default function RouteSearch({
               }}
             >
               <span style={{ fontSize: '0.65rem', color: 'var(--text-dim)', padding: '0 4px', fontWeight: 500 }}>
-                걸음속도
+                {t('search.speedQuickLabel')}
               </span>
-              {getAllSpeedLevels().map((lvl) => {
+              {speedLevels.map((lvl) => {
                 const isActive = walkSpeed === lvl.speed;
                 return (
                   <button
@@ -1026,18 +1032,18 @@ export default function RouteSearch({
             borderRadius: '8px',
             border: '1px dashed rgba(255, 255, 255, 0.12)'
           }}>
-            출발지와 도착지를 설정하면 폭염 그늘 · 야간 안심 맞춤 경로가 비교됩니다.
+            {t('search.emptyPrompt')}
           </div>
         )}
 
         {travelMode === 'car' && standardRoute && (
           <div className="recommend-route-card selected standard-active" style={{ cursor: 'default' }}>
             <div className="card-top-row">
-              <span className="route-card-title">🚗 차량 기준 경로</span>
+              <span className="route-card-title">{t('search.carRouteTitle')}</span>
             </div>
             <div className="route-card-metrics">
               <strong>{formatDistance(standardRoute.totalDistance)}</strong>
-              <span className="route-card-time">{formatDuration(standardRoute.estimatedMinutes)}</span>
+              <span className="route-card-time">{formatDuration(standardRoute.estimatedMinutes, lang)}</span>
             </div>
           </div>
         )}
@@ -1060,7 +1066,7 @@ export default function RouteSearch({
                 fontWeight: 600
               }}>
                 <Loader2 size={16} className="spin-anim" />
-                <span>TMAP 실시간 대중교통 경로 탐색 중...</span>
+                <span>{t('search.transitLoading')}</span>
               </div>
             ) : transitRoutes.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -1080,19 +1086,19 @@ export default function RouteSearch({
                       >
                         <div className="card-top-row">
                           <span className="route-card-title" style={{ color: isSelected ? '#38bdf8' : undefined }}>
-                            🚌 추천 {tIdx + 1}
+                            {t('search.transitRec', { n: tIdx + 1 })}
                           </span>
                           {isSelected && <CheckCircle2 size={12} color="#38bdf8" />}
                         </div>
                         <div className="route-card-metrics">
-                          <strong style={{ fontSize: '1.2rem', color: isSelected ? '#38bdf8' : undefined }}>{tr.totalMinutes}분</strong>
-                          <span className="route-card-time">{tr.fare ? `${tr.fare.toLocaleString()}원` : '기본요금'}</span>
+                          <strong style={{ fontSize: '1.2rem', color: isSelected ? '#38bdf8' : undefined }}>{formatDuration(tr.totalMinutes, lang)}</strong>
+                          <span className="route-card-time">{tr.fare ? t('search.transitFare', { fare: tr.fare.toLocaleString() }) : t('search.transitBaseFare')}</span>
                         </div>
                         <div className="route-card-desc" style={{ color: '#f8fafc', fontWeight: 600, fontSize: '0.72rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {tr.summary}
                         </div>
                         <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                          도보 {tr.totalWalkMinutes}분 · 환승 {tr.transferCount}회
+                          {t('search.transitMeta', { walk: tr.totalWalkMinutes, transfers: tr.transferCount })}
                         </div>
                       </div>
                     );
@@ -1111,7 +1117,7 @@ export default function RouteSearch({
                     gap: '6px'
                   }}>
                     <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '2px' }}>
-                      경로 세부 구간 ({selectedTransitRoute.summary})
+                      {t('search.transitLegsTitle', { summary: selectedTransitRoute.summary })}
                     </div>
                     {selectedTransitRoute.legs.map((leg, lIdx) => (
                       <div key={lIdx} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.72rem' }}>
@@ -1124,14 +1130,14 @@ export default function RouteSearch({
                           borderRadius: '4px',
                           flexShrink: 0
                         }}>
-                          {leg.mode === 'WALK' ? '도보' : (leg.mode === 'SUBWAY' ? '지하철' : '버스')}
+                          {leg.mode === 'WALK' ? t('search.transitWalk') : (leg.mode === 'SUBWAY' ? t('search.transitSubway') : t('search.transitBus'))}
                         </span>
                         <div style={{ display: 'flex', flex: 1, minWidth: 0, justifyContent: 'space-between', alignItems: 'center' }}>
                           <span style={{ color: '#f8fafc', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {leg.startName} ➔ {leg.endName} {leg.routeName !== '도보' ? `(${leg.routeName})` : ''}
+                            {leg.startName} ➔ {leg.endName} {leg.mode !== 'WALK' && leg.routeName ? `(${leg.routeName})` : ''}
                           </span>
                           <span style={{ color: 'var(--text-muted)', flexShrink: 0, marginLeft: '6px' }}>
-                            {leg.sectionMinutes}분 ({formatDistance(leg.distance)})
+                            {formatDuration(leg.sectionMinutes, lang)} ({formatDistance(leg.distance)})
                           </span>
                         </div>
                       </div>
@@ -1149,7 +1155,7 @@ export default function RouteSearch({
                 borderRadius: '8px',
                 border: '1px dashed rgba(255, 255, 255, 0.12)'
               }}>
-                출발지와 도착지 간 운행 중인 대중교통 노선이 없습니다.
+                {t('search.transitEmpty')}
               </div>
             )}
           </div>
@@ -1165,21 +1171,21 @@ export default function RouteSearch({
               <div className="card-top-row">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                   <Compass size={14} color="#94a3b8" />
-                  <span className="route-card-title">가장 짧은 길</span>
+                  <span className="route-card-title">{t('mode.standard')}</span>
                 </div>
                 {mode === 'standard' && <CheckCircle2 size={13} color="#94a3b8" />}
               </div>
               <div className="route-card-metrics">
                 <strong>{formatDistance(standardRoute.totalDistance)}</strong>
-                <span className="route-card-time">{formatDuration(standardRoute.estimatedMinutes)}</span>
+                <span className="route-card-time">{formatDuration(standardRoute.estimatedMinutes, lang)}</span>
               </div>
               <div className="route-card-desc">
                 {travelMode === 'car' ? (
-                  '자동차 전용 도로 기준'
+                  t('search.cardCarDesc')
                 ) : !sunPos?.isDaylight || standardRoute.shadeRatio == null ? (
-                  '일몰 후 (햇빛 직사광선 없음)'
+                  t('search.cardAfterSunset')
                 ) : (
-                  `그늘 ${standardRoute.shadeRatio}% (직사광선 ${formatDistance(standardRoute.exposedDistance)})`
+                  t('search.cardStdShade', { ratio: standardRoute.shadeRatio, exposed: formatDistance(standardRoute.exposedDistance) })
                 )}
               </div>
             </div>
@@ -1198,22 +1204,22 @@ export default function RouteSearch({
               <div className="card-top-row">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                   <SunMedium size={14} color="#10b981" />
-                  <span className="route-card-title" style={{ color: '#10b981' }}>폭염 그늘</span>
+                  <span className="route-card-title" style={{ color: '#10b981' }}>{t('mode.shade')}</span>
                 </div>
                 {mode === 'shade' && <CheckCircle2 size={13} color="#10b981" />}
               </div>
               <div className="route-card-metrics">
                 <strong>{formatDistance(shadeRoute.totalDistance)}</strong>
-                <span className="route-card-time">{formatDuration(shadeRoute.estimatedMinutes)}</span>
+                <span className="route-card-time">{formatDuration(shadeRoute.estimatedMinutes, lang)}</span>
               </div>
               <div className="route-card-desc">
                 {!sunPos?.isDaylight || shadeRoute.shadeRatio == null ? (
-                  '일몰 후 (야간 안심 모드 권장)'
+                  t('search.cardShadeNight')
                 ) : weather && weather.apparent < HEAT_APPARENT_TEMP && !(weather.uv >= HEAT_UV_INDEX) ? (
-                  '덥지 않음 · 불필요'
+                  t('search.cardShadeNotHot')
                 ) : (
                   <>
-                    <span style={{ color: '#10b981', fontWeight: 700 }}>그늘 {shadeRoute.shadeRatio}% 도보</span> (땡볕 최소화)
+                    <span style={{ color: '#10b981', fontWeight: 700 }}>{t('search.cardShadeWalk', { ratio: shadeRoute.shadeRatio })}</span> {t('search.cardShadeMinSun')}
                   </>
                 )}
               </div>
@@ -1229,16 +1235,16 @@ export default function RouteSearch({
               <div className="card-top-row">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                   <Moon size={14} color="#38bdf8" />
-                  <span className="route-card-title" style={{ color: '#38bdf8' }}>야간 안심</span>
+                  <span className="route-card-title" style={{ color: '#38bdf8' }}>{t('mode.night')}</span>
                 </div>
                 {mode === 'night' && <CheckCircle2 size={13} color="#38bdf8" />}
               </div>
               <div className="route-card-metrics">
                 <strong>{formatDistance(nightRoute.totalDistance)}</strong>
-                <span className="route-card-time">{formatDuration(nightRoute.estimatedMinutes)}</span>
+                <span className="route-card-time">{formatDuration(nightRoute.estimatedMinutes, lang)}</span>
               </div>
               <div className="route-card-desc">
-                CCTV <span style={{ color: '#38bdf8', fontWeight: 700 }}>{nightRoute.cctvCount}대</span> · 가로등 <span style={{ color: '#f59e0b', fontWeight: 700 }}>{nightRoute.streetlightCount || 0}개소</span>
+                {t('search.cardNightDesc', { cctv: nightRoute.cctvCount, lights: nightRoute.streetlightCount || 0 })}
               </div>
             </div>
           )}
@@ -1256,23 +1262,23 @@ export default function RouteSearch({
               <div className="card-top-row">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                   <CloudRain size={14} color="#2563eb" />
-                  <span className="route-card-title" style={{ color: '#2563eb' }}>악천후 안심</span>
+                  <span className="route-card-title" style={{ color: '#2563eb' }}>{t('mode.rain')}</span>
                 </div>
                 {mode === 'rain' && <CheckCircle2 size={13} color="#2563eb" />}
               </div>
               <div className="route-card-metrics">
                 <strong>{formatDistance(rainRoute.totalDistance)}</strong>
-                <span className="route-card-time">{formatDuration(rainRoute.estimatedMinutes)}</span>
+                <span className="route-card-time">{formatDuration(rainRoute.estimatedMinutes, lang)}</span>
               </div>
               <div className="route-card-desc">
                 {weather && !weather.isRaining && !weather.isSnowing ? (
-                  '비·눈 없음 · 불필요'
+                  t('search.cardRainNone')
                 ) : weather?.isRaining && weather.precipitation >= UMBRELLA_MM ? (
-                  <><span style={{ color: '#2563eb', fontWeight: 700 }}>☂ 우산 필수</span> · 가림길 {formatDistance(rainRoute.rainCoveredDistance || 0)}</>
+                  <><span style={{ color: '#2563eb', fontWeight: 700 }}>{t('search.cardRainUmbrella')}</span> {t('search.cardRainCoverShort', { dist: formatDistance(rainRoute.rainCoveredDistance || 0) })}</>
                 ) : rainRoute.rainCoveredDistance > 0 ? (
-                  <><span style={{ color: '#2563eb', fontWeight: 700 }}>눈·비를 피할 수 있는 길 {formatDistance(rainRoute.rainCoveredDistance)}</span> 포함</>
+                  <><span style={{ color: '#2563eb', fontWeight: 700 }}>{t('search.cardRainCover', { dist: formatDistance(rainRoute.rainCoveredDistance) })}</span> {t('search.cardRainInclude')}</>
                 ) : (
-                  '눈·비를 피할 수 있는 구간이 없어요'
+                  t('search.cardRainEmpty')
                 )}
               </div>
             </div>
@@ -1292,7 +1298,7 @@ export default function RouteSearch({
           aria-pressed={guideOpen}
         >
           <Navigation size={18} />
-          길안내
+          {t('search.guideBtn')}
         </button>
       </div>
 
@@ -1304,7 +1310,7 @@ export default function RouteSearch({
           userLocation={getSearchRefLocation('start')}
           onSaved={(type, place) => {
             setFavorites(loadFavorites());
-            showToast(`'${place.name}'이(가) 등록되었습니다!`);
+            showToast(t('fav.addedToast', { name: place.name }));
           }}
           onClose={() => setFavModalData(null)}
         />

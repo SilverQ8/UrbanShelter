@@ -14,6 +14,8 @@ import {
   X
 } from 'lucide-react';
 import { formatDistance } from '../utils/format';
+import { getStepText } from '../services/routingService';
+import { useLanguage } from '../contexts/LanguageContext';
 
 const ICONS = {
   depart: MapPin,
@@ -35,21 +37,22 @@ export default function NavTopBanner({
   voiceOn = true,
   onToggleVoice
 }) {
+  const { lang, t } = useLanguage();
   if (!step) return null;
 
   const IconComponent = ICONS[step.icon] || ArrowUp;
-  const startName = startPoint?.name || startPoint?.roadAddress || '출발지';
-  const targetName = targetPoint?.name || targetPoint?.roadAddress || '도착지';
+  const startName = startPoint?.name || startPoint?.roadAddress || t('common.start');
+  const targetName = targetPoint?.name || targetPoint?.roadAddress || t('common.target');
 
   return (
-    <div className="nav-top-banner" role="region" aria-label="실시간 길안내 상단 안내바">
+    <div className="nav-top-banner" role="region" aria-label={t('nav.bannerAria')}>
       <div className="nav-top-banner-header">
         <button
           type="button"
           className="nav-top-btn nav-top-back"
           onClick={onStopNav}
-          aria-label="길안내 종료"
-          title="안내 종료"
+          aria-label={t('guide.stopTitle')}
+          title={t('nav.stopLabel')}
         >
           <ChevronLeft size={22} />
         </button>
@@ -67,8 +70,8 @@ export default function NavTopBanner({
             type="button"
             className="nav-top-btn nav-top-voice"
             onClick={onToggleVoice}
-            aria-label={voiceOn ? '음성 안내 끄기' : '음성 안내 켜기'}
-            title={voiceOn ? '음성 안내 켜짐' : '음성 안내 꺼짐'}
+            aria-label={voiceOn ? t('guide.voiceOff') : t('guide.voiceOn')}
+            title={voiceOn ? t('guide.voiceOnTitle') : t('guide.voiceOffTitle')}
           >
             {voiceOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
           </button>
@@ -84,15 +87,15 @@ export default function NavTopBanner({
         </div>
 
         <div className="nav-turn-info">
-          <strong className="nav-turn-instruction">{step.text}</strong>
-          {step.name && <span className="nav-turn-road">{step.name} 방면</span>}
+          <strong className="nav-turn-instruction">{getStepText(step, lang)}</strong>
+          {step.name && <span className="nav-turn-road">{t('nav.towardRoad', { road: step.name })}</span>}
         </div>
       </div>
 
       {nextStep && (
         <div className="nav-top-banner-footer">
-          <span className="nav-next-badge">다음</span>
-          <span className="nav-next-text">{nextStep.text}</span>
+          <span className="nav-next-badge">{t('nav.nextBadge')}</span>
+          <span className="nav-next-text">{getStepText(nextStep, lang)}</span>
         </div>
       )}
     </div>

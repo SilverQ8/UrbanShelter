@@ -3,6 +3,8 @@ import ReactDOM from 'react-dom/client';
 import 'leaflet/dist/leaflet.css';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import App from './App';
+import { LanguageProvider } from './contexts/LanguageContext';
+import { translate } from './utils/i18n';
 import './index.css';
 
 class ErrorBoundary extends React.Component {
@@ -30,7 +32,7 @@ class ErrorBoundary extends React.Component {
           zIndex: 99999,
           position: 'relative'
         }}>
-          <h2>⚠️ 애플리케이션 렌더링 오류 발생</h2>
+          <h2>{translate('error.renderTitle')}</h2>
           <div style={{ color: '#fbbf24', fontSize: '1.1rem', margin: '12px 0' }}>
             {String(this.state.error && this.state.error.message ? this.state.error.message : this.state.error)}
           </div>
@@ -46,6 +48,8 @@ class ErrorBoundary extends React.Component {
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <ErrorBoundary>
-    <App />
+    <LanguageProvider>
+      <App />
+    </LanguageProvider>
   </ErrorBoundary>
 );

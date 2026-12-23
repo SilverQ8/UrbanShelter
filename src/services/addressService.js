@@ -5,6 +5,7 @@
 
 import { searchPlaces as searchLocalPlaces } from '../data/haeundaePlaces';
 import { searchKakaoPlacesByKeyword } from './kakaoService';
+import { translate } from '../utils/i18n';
 
 // In-memory geocode cache
 const geocodeCache = new Map();
@@ -249,7 +250,7 @@ export function embedDaumPostcode(containerElement, query, onSelect) {
  */
 export function openRoadAddressPopup(onSelect) {
   if (!window.daum || !window.daum.Postcode) {
-    alert('도로명주소 검색 서비스를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.');
+    alert(translate('addr.postcodeLoading'));
     return;
   }
 

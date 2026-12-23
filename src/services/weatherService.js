@@ -7,6 +7,16 @@ const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86]);
 export const RAIN_MIN_MM = 0.5;
 export const UMBRELLA_MM = 1;
 
+function weatherLabelKey(code) {
+  if (code === 0) return 'weather.clear';
+  if (code === 1 || code === 2) return 'weather.partlyCloudy';
+  if (code === 3) return 'weather.cloudy';
+  if (code === 45 || code === 48) return 'weather.fog';
+  if (RAIN_CODES.has(code)) return code >= 95 ? 'weather.thunderstorm' : 'weather.rain';
+  if (SNOW_CODES.has(code)) return 'weather.snow';
+  return 'weather.default';
+}
+
 function describeWeather(code) {
   if (code === 0) return '맑음';
   if (code === 1 || code === 2) return '대체로 맑음';
@@ -19,11 +29,11 @@ function describeWeather(code) {
 
 // 디버그: 주소 뒤에 ?weather=rain / drizzle(0.7mm) / snow / hot 을 붙이면 날씨를 강제로 바꾼다.
 const FORCED = {
-  rain: { precipitation: 2, isRaining: true, isSnowing: false, label: '비' },
-  drizzle: { precipitation: 0.7, isRaining: true, isSnowing: false, label: '비' },
-  storm: { precipitation: 8, isRaining: true, isSnowing: false, label: '비' },
-  snow: { precipitation: 1, isRaining: false, isSnowing: true, label: '눈' },
-  hot: { temperature: 31, apparent: 34, uv: 8, precipitation: 0, isRaining: false, isSnowing: false, label: '맑음' }
+  rain: { precipitation: 2, isRaining: true, isSnowing: false, label: '비', labelKey: 'weather.rain' },
+  drizzle: { precipitation: 0.7, isRaining: true, isSnowing: false, label: '비', labelKey: 'weather.rain' },
+  storm: { precipitation: 8, isRaining: true, isSnowing: false, label: '비', labelKey: 'weather.rain' },
+  snow: { precipitation: 1, isRaining: false, isSnowing: true, label: '눈', labelKey: 'weather.snow' },
+  hot: { temperature: 31, apparent: 34, uv: 8, precipitation: 0, isRaining: false, isSnowing: false, label: '맑음', labelKey: 'weather.clear' }
 };
 
 export async function fetchCurrentWeather(lat, lng, signal) {
@@ -54,6 +64,8 @@ export async function fetchCurrentWeather(lat, lng, signal) {
       isDay: c.is_day === 1,
       isRaining,
       isSnowing,
+      weatherCode: code,
+      labelKey: drizzle ? 'weather.drizzle' : weatherLabelKey(code),
       label: drizzle ? '이슬비' : describeWeather(code)
     };
   } catch (err) {

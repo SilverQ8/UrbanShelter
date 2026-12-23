@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Play, RotateCcw, Check, Footprints, AlertTriangle, Compass, Sparkles, Navigation, Timer } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 const TARGET_DISTANCE = 200; // 200m
 
@@ -17,6 +18,7 @@ function getHaversineDistance(lat1, lon1, lat2, lon2) {
 }
 
 export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }) {
+  const { t } = useLanguage();
   // step: 'intro' (안내창) | 'measuring' (걷는 중) | 'done' (자동 측정완료 창)
   const [step, setStep] = useState('intro');
 
@@ -59,7 +61,7 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
   // 실제 GPS 측정 시작
   const startRealMeasurement = () => {
     if (!navigator.geolocation) {
-      alert('현재 기기에서 위치 서비스를 지원하지 않습니다.');
+      alert(t('cal.geoUnsupported'));
       return;
     }
 
@@ -115,7 +117,7 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
         console.warn('GPS Error:', err);
         cleanupWatchers();
         setStep('intro');
-        alert('GPS 위치를 확인할 수 없습니다. 스마트폰 위치 권한을 확인하고 야외에서 다시 시도해 주세요.');
+        alert(t('cal.geoError'));
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 1000 }
     );
@@ -141,7 +143,7 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
   const formatSec = (totalSec) => {
     const m = Math.floor(totalSec / 60);
     const s = totalSec % 60;
-    return `${m}분 ${String(s).padStart(2, '0')}초`;
+    return t('cal.secFormat', { m, s: String(s).padStart(2, '0') });
   };
 
   return (
@@ -155,14 +157,14 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
             </div>
             <div>
               <h2 id="speed-cal-title" className="onboarding-title" style={{ margin: 0, fontSize: '1.2rem' }}>
-                내 걸음속도 측정 (200m)
+                {t('cal.title')}
               </h2>
               <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                {step === 'done' ? '측정이 완료되었습니다!' : '200m를 걸어 나만의 정확한 도보 시간을 계산해요'}
+                {step === 'done' ? t('cal.subDone') : t('cal.subDefault')}
               </p>
             </div>
           </div>
-          <button type="button" className="settings-close" onClick={onClose} aria-label="닫기">
+          <button type="button" className="settings-close" onClick={onClose} aria-label={t('common.close')}>
             <X size={20} />
           </button>
         </div>
@@ -176,10 +178,10 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
                 <AlertTriangle size={20} color="#f59e0b" />
               </div>
               <div className="speed-cal-alert-body">
-                <strong>가급적 횡단보도는 피해서 걸어주세요!</strong>
+                <strong>{t('cal.warnTitle')}</strong>
                 <p>
-                  신호 대기로 멈춰 서면 실제 걸음보다 느리게 측정될 수 있습니다.
-                  <strong> 횡단보도가 없는 연속된 보도나 직선 보행로</strong>에서 평소 걸음대로 걸어주세요.
+                  {t('cal.warnBody1')}
+                  <strong> {t('cal.warnBody2')}</strong>{t('cal.warnBody3')}
                 </p>
               </div>
             </div>
@@ -187,11 +189,11 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
             <div className="speed-cal-flow-info">
               <div className="speed-cal-flow-item">
                 <span className="speed-cal-step-num">1</span>
-                <span>아래 <strong>[측정 시작]</strong> 버튼을 누르고 평소대로 걷습니다.</span>
+                <span>{t('cal.step1Pre')}<strong>{t('cal.step1Strong')}</strong>{t('cal.step1Post')}</span>
               </div>
               <div className="speed-cal-flow-item">
                 <span className="speed-cal-step-num">2</span>
-                <span>앱이 <strong>200m를 걸었다고 판단하면 자동으로 완료 창</strong>이 뜹니다.</span>
+                <span>{t('cal.step2Pre')}<strong>{t('cal.step2Strong')}</strong>{t('cal.step2Post')}</span>
               </div>
             </div>
 
@@ -202,7 +204,7 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
                 onClick={startRealMeasurement}
               >
                 <Play size={18} />
-                횡단보도 피해서 200m 걷기 시작
+                {t('cal.startBtn')}
               </button>
             </div>
           </div>
@@ -215,7 +217,7 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
               {/* 진행률 바 */}
               <div className="speed-cal-progress-wrap">
                 <div className="speed-cal-progress-meta">
-                  <span className="speed-cal-dist-label">이동한 거리</span>
+                  <span className="speed-cal-dist-label">{t('cal.distMoved')}</span>
                   <span className="speed-cal-dist-value">
                     <strong>{distance.toFixed(0)}</strong> / {TARGET_DISTANCE}m
                   </span>
@@ -230,9 +232,9 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
                   />
                 </div>
                 <div className="speed-cal-bar-foot">
-                  <span>시작 (0m)</span>
+                  <span>{t('cal.startMark')}</span>
                   <span className="speed-cal-pct">{progressPercent}%</span>
-                  <span>완료 (200m)</span>
+                  <span>{t('cal.endMark')}</span>
                 </div>
               </div>
 
@@ -240,26 +242,26 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
               <div className="speed-cal-status-row">
                 <span className="speed-cal-badge walking">
                   <span className="pulse-dot green" />
-                  200m 도달 시 자동으로 완료창이 뜹니다
+                  {t('cal.autoDoneBadge')}
                 </span>
               </div>
 
               {/* 실시간 지표 */}
               <div className="speed-cal-metrics-grid">
                 <div className="speed-cal-metric-card">
-                  <span className="speed-cal-metric-title">현재 보행 속도</span>
+                  <span className="speed-cal-metric-title">{t('cal.metricSpeed')}</span>
                   <span className="speed-cal-metric-val">
                     {currentSpeedKmh} <small>km/h</small>
                   </span>
                 </div>
                 <div className="speed-cal-metric-card">
-                  <span className="speed-cal-metric-title">걸은 시간</span>
+                  <span className="speed-cal-metric-title">{t('cal.metricTime')}</span>
                   <span className="speed-cal-metric-val">
                     {formatSec(elapsedSeconds)}
                   </span>
                 </div>
                 <div className="speed-cal-metric-card">
-                  <span className="speed-cal-metric-title">남은 거리</span>
+                  <span className="speed-cal-metric-title">{t('cal.metricRemain')}</span>
                   <span className="speed-cal-metric-val">
                     {Math.max(0, Math.round(TARGET_DISTANCE - distance))} <small>m</small>
                   </span>
@@ -268,7 +270,7 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
             </div>
 
             <p style={{ textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0 0 14px' }}>
-              💡 스마트폰을 들고 평소 걷는 편안한 속도로 걸어주세요.
+              {t('cal.walkingTip')}
             </p>
 
             <button
@@ -277,7 +279,7 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
               onClick={handleCancel}
               style={{ width: '100%' }}
             >
-              측정 취소하고 돌아가기
+              {t('cal.cancelBtn')}
             </button>
           </div>
         )}
@@ -288,9 +290,9 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
             <div className="speed-cal-result-icon">
               <Sparkles size={38} color="#10b981" />
             </div>
-            <h3 className="speed-cal-result-title">🎯 200m 보행 측정 완료!</h3>
+            <h3 className="speed-cal-result-title">{t('cal.resultTitle')}</h3>
             <p className="speed-cal-result-sub">
-              200m를 걸어 측정한 나만의 실제 보행 속도입니다.
+              {t('cal.resultSub')}
             </p>
 
             <div className="speed-cal-result-box">
@@ -299,20 +301,20 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
                 <span className="speed-cal-result-unit">km/h</span>
               </div>
               <div className="speed-cal-result-detail">
-                <span>분당 약 <strong>{measuredSpeedMPerMin}m</strong> 걷는 속도</span>
+                <span>{t('cal.resultDetailPre')}<strong>{measuredSpeedMPerMin}m</strong>{t('cal.resultDetailPost')}</span>
                 <span className="speed-cal-result-time">
-                  (200m 완보 시간: {formatSec(elapsedSeconds)})
+                  {t('cal.resultTime', { time: formatSec(elapsedSeconds) })}
                 </span>
               </div>
             </div>
 
             <p className="speed-cal-compare-text">
               {measuredSpeedMPerMin > 75 ? (
-                <>일반 성인 표준(4.5km/h)보다 <strong>약 {Math.round(((measuredSpeedMPerMin - 75) / 75) * 100)}% 빠릅니다!</strong> 길찾기 소요 시간이 알맞게 단축됩니다.</>
+                <>{t('cal.compareFastPre')}<strong>{t('cal.compareFastStrong', { pct: Math.round(((measuredSpeedMPerMin - 75) / 75) * 100) })}</strong>{t('cal.compareFastPost')}</>
               ) : measuredSpeedMPerMin < 75 ? (
-                <>일반 성인 표준(4.5km/h)보다 <strong>여유로운 걸음</strong>입니다. 지각하지 않도록 여유 있는 도착 시간을 안내해 드려요.</>
+                <>{t('cal.compareSlowPre')}<strong>{t('cal.compareSlowStrong')}</strong>{t('cal.compareSlowPost')}</>
               ) : (
-                <>일반 성인 표준(4.5km/h)과 <strong>완벽히 일치</strong>하는 표준 걸음걸이입니다.</>
+                <>{t('cal.compareEqualPre')}<strong>{t('cal.compareEqualStrong')}</strong>{t('cal.compareEqualPost')}</>
               )}
             </p>
 
@@ -326,7 +328,7 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
                 }}
               >
                 <Check size={18} />
-                내 맞춤 보행속도로 적용하기 ({measuredSpeedKmh}km/h)
+                {t('cal.applyBtn', { kmh: measuredSpeedKmh })}
               </button>
               <button
                 type="button"
@@ -334,7 +336,7 @@ export default function SpeedCalibrationModal({ currentSpeed, onApply, onClose }
                 onClick={handleCancel}
               >
                 <RotateCcw size={16} />
-                다시 측정하기
+                {t('cal.retryBtn')}
               </button>
             </div>
           </div>

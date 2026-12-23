@@ -1,5 +1,6 @@
 // 이용자 맞춤 설정: 첫 실행 시 고른 "필요한 도움"을 기기(localStorage)에만 저장한다.
 // 서버로 전송하지 않으며, 건강·이동 관련 정보라 다른 곳에 연결하지 않는다.
+import { translate } from './i18n';
 
 const STORAGE_KEY = 'urbanshelter.profile.v1';
 
@@ -30,6 +31,14 @@ export const NEED_OPTIONS = [
   }
 ];
 
+export function getNeedOptions(lang) {
+  return NEED_OPTIONS.map((opt) => ({
+    ...opt,
+    label: translate(`need.${opt.id}.label`, null, lang),
+    desc: translate(`need.${opt.id}.desc`, null, lang)
+  }));
+}
+
 export const SPEED_LEVELS = [
   { id: 'slow', label: '천천히', speed: 50, kmh: 3.0, desc: '3.0km/h (어르신·어린이·여유)' },
   { id: 'normal', label: '보통', speed: 75, kmh: 4.5, desc: '4.5km/h (일반 성인 표준)' },
@@ -51,17 +60,21 @@ export function getCustomSpeed() {
   }
 }
 
-export function getAllSpeedLevels(customSpeed = null) {
-  const levels = [...SPEED_LEVELS];
+export function getAllSpeedLevels(customSpeed = null, lang = null) {
+  const levels = SPEED_LEVELS.map((lvl) => ({
+    ...lvl,
+    label: translate(`speed.${lvl.id}.label`, null, lang),
+    desc: translate(`speed.${lvl.id}.desc`, null, lang)
+  }));
   const cs = customSpeed !== null ? customSpeed : getCustomSpeed();
   if (cs && cs > 0) {
     const kmh = (cs * 0.06).toFixed(1);
     levels.push({
       id: 'custom',
-      label: '내 속도',
+      label: translate('speed.custom.label', null, lang),
       speed: cs,
       kmh: parseFloat(kmh),
-      desc: `${kmh}km/h (실측 맞춤 속도)`
+      desc: translate('speed.custom.desc', { kmh }, lang)
     });
   }
   return levels;

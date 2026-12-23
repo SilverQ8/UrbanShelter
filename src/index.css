@@ -3408,6 +3408,51 @@ input:checked+.switch-slider:before {
   border-radius: 12px;
 }
 
+.header-actions .lang-toggle-btn {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.onboarding-lang-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.onboarding-lang-btn {
+  padding: 5px 11px;
+  border-radius: 9999px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--bg-glass-border);
+  transition: all 0.15s ease;
+}
+
+.onboarding-lang-btn.active {
+  color: var(--btn-primary-text);
+  background: var(--theme-forest);
+  border-color: var(--accent-emerald);
+}
+
+[data-theme='light'] .onboarding-lang-btn {
+  background: #e2d4bc;
+  color: #274c3b;
+  border-color: rgba(36, 75, 58, 0.24);
+}
+
+[data-theme='light'] .onboarding-lang-btn.active {
+  background: #244b3a;
+  color: #f3edde;
+  border-color: #18382a;
+}
+
 @media (min-width: 993px) {
   /* 데스크톱: 상단 고정 로고를 숨기고, 사이드바 내부 로고가 스크롤과 함께 움직이도록 전환 */
   .app-header .brand-section {
@@ -6266,10 +6311,10 @@ body {
    ======================================================== */
 .fav-quick-chips-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px 6px;
   margin-bottom: 10px;
-  overflow-x: auto;
   padding-bottom: 2px;
 }
 
