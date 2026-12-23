@@ -32,6 +32,14 @@ export default function Onboarding({ initialNeeds = [], isFirstRun, onConfirm, o
           >
             English
           </button>
+          <button
+            type="button"
+            className={`onboarding-lang-btn ${lang === 'ja' ? 'active' : ''}`}
+            aria-pressed={lang === 'ja'}
+            onClick={() => setLang('ja')}
+          >
+            日本語
+          </button>
         </div>
 
         <h2 id="onboarding-title" className="onboarding-title">

@@ -1,14 +1,20 @@
-// Web Speech API 기반 브라우저 내장 음성 안내 (TTS) 서비스 (한국어 / 영어 지원)
+// Web Speech API 기반 브라우저 내장 음성 안내 (TTS) 서비스 (한국어 / 영어 / 일본어 지원)
 // 별도 라이브러리 없이 100% 브라우저 순수 음성 합성 지원
-import { getLang } from './i18n';
+import { getLang, normalizeLang } from './i18n';
 
 let ttsEnabled = true;
+
+const LOCALE_MAP = {
+  ko: 'ko-KR',
+  en: 'en-US',
+  ja: 'ja-JP'
+};
 
 // 현재 언어에 맞는 음성 선택
 function pickVoice(lang) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices();
-  const targetPrefix = lang === 'en' ? 'en' : 'ko';
+  const targetPrefix = lang === 'en' ? 'en' : lang === 'ja' ? 'ja' : 'ko';
   return (
     voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(`${targetPrefix}-`)) ||
     voices.find((v) => v.lang && v.lang.toLowerCase().includes(targetPrefix)) ||
@@ -35,9 +41,9 @@ export function speakGuide(text, options = {}) {
   try {
     window.speechSynthesis.cancel(); // 이전 음성 중단하고 최신 안내 우선 출력
 
-    const activeLang = options.lang === 'en' || options.lang === 'ko' ? options.lang : getLang();
+    const activeLang = options.lang ? normalizeLang(options.lang) : getLang();
     const utterance = new SpeechSynthesisUtterance(text.trim());
-    utterance.lang = activeLang === 'en' ? 'en-US' : 'ko-KR';
+    utterance.lang = LOCALE_MAP[activeLang] || 'ko-KR';
     utterance.rate = options.rate || 1.05; // 살짝 경쾌한 도보 안내 속도
     utterance.pitch = options.pitch || 1.0;
 

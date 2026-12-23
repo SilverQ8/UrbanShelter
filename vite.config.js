@@ -137,6 +137,10 @@ try {
   if (fs.existsSync(jsonPath)) {
     nationwideCctvCache = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
   }
+  const nagoyaCctvPath = fileURLToPath(new URL('./src/data/nagoyaCctvs.json', import.meta.url));
+  if (fs.existsSync(nagoyaCctvPath)) {
+    nationwideCctvCache = [...nationwideCctvCache, ...JSON.parse(fs.readFileSync(nagoyaCctvPath, 'utf-8'))];
+  }
 } catch {
   nationwideCctvCache = [];
 }
@@ -147,6 +151,10 @@ try {
   if (fs.existsSync(slJsonPath)) {
     nationwideStreetlightCache = JSON.parse(fs.readFileSync(slJsonPath, 'utf-8'));
   }
+  const nagoyaSlPath = fileURLToPath(new URL('./src/data/nagoyaStreetlights.json', import.meta.url));
+  if (fs.existsSync(nagoyaSlPath)) {
+    nationwideStreetlightCache = [...nationwideStreetlightCache, ...JSON.parse(fs.readFileSync(nagoyaSlPath, 'utf-8'))];
+  }
 } catch {
   nationwideStreetlightCache = [];
 }
@@ -156,6 +164,7 @@ const districtStreetlightCache = new Map();
 
 function isInvalidOceanCoordinate(lat, lng) {
   if (isNaN(lat) || isNaN(lng) || lat <= 0 || lng <= 0) return true;
+  if (lat >= 35.03 && lat <= 35.29 && lng >= 136.75 && lng <= 137.07) return false;
   if (lat < 33.0 || lat > 38.9 || lng < 124.5 || lng > 131.9) return true;
   if (lng >= 129.138 && lng <= 129.149 && lat < 35.1540) return true;
   if (lng >= 129.149 && lng <= 129.156 && lat < 35.1510) return true;

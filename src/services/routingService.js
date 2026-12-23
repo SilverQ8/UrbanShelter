@@ -15,12 +15,14 @@ import {
 import { HAEUNDAE_BUILDINGS, GUNAM_RO_TREES } from '../data/buildings3DData';
 import rawCctvData from '../data/cctvRealData.json';
 import rawStreetlights from '../data/streetlightRealData.json';
+import rawNagoyaCctvs from '../data/nagoyaCctvs.json';
+import rawNagoyaStreetlights from '../data/nagoyaStreetlights.json';
 import { normalizeFacilityDataset } from '../utils/geoConverter';
 import { analyzeRouteStreetlightSafety } from './streetlightService';
 import { translate } from '../utils/i18n';
 
-const cctvsDataset = normalizeFacilityDataset(rawCctvData);
-const streetlightsDataset = normalizeFacilityDataset(rawStreetlights);
+const cctvsDataset = normalizeFacilityDataset([...rawCctvData, ...rawNagoyaCctvs]);
+const streetlightsDataset = normalizeFacilityDataset([...rawStreetlights, ...rawNagoyaStreetlights]);
 
 const WALKING_SPEED_METERS_PER_MIN = 75;
 

@@ -8,6 +8,7 @@ import { formatDistance, formatDuration } from '../utils/format';
 import { filterValidUrbanMarkers, isInvalidOceanCoordinate } from '../utils/geoSanity';
 import { normalizeFacilityDataset } from '../utils/geoConverter';
 import { searchKakaoBuildings, fetchKakaoBuildingDetail, getInstantLocalBuildings } from '../services/kakaoService';
+import { fetchPlateauBuildingDetail, hasPlateauCoverage } from '../services/plateauService';
 import { getTransitArrivalInfo } from '../services/transitService';
 import { findRefugesNearRoute } from '../services/rainService';
 import { POI_CATEGORIES, getPoiCategoryLabel } from '../data/poiCategories';
@@ -15,9 +16,11 @@ import { useLanguage } from '../contexts/LanguageContext';
 import WeatherParticles from './WeatherParticles';
 import rawFallbackCctvs from '../data/cctvRealData.json';
 import rawFallbackStreetlights from '../data/streetlightRealData.json';
+import rawNagoyaCctvs from '../data/nagoyaCctvs.json';
+import rawNagoyaStreetlights from '../data/nagoyaStreetlights.json';
 
-const LOCAL_CCTVS = normalizeFacilityDataset(rawFallbackCctvs);
-const LOCAL_STREETLIGHTS = normalizeFacilityDataset(rawFallbackStreetlights);
+const LOCAL_CCTVS = normalizeFacilityDataset([...rawFallbackCctvs, ...rawNagoyaCctvs]);
+const LOCAL_STREETLIGHTS = normalizeFacilityDataset([...rawFallbackStreetlights, ...rawNagoyaStreetlights]);
 const CLIENT_CCTV_CACHE = new Map(LOCAL_CCTVS.map(c => [c.id, c]));
 const CLIENT_STREETLIGHT_CACHE = new Map(LOCAL_STREETLIGHTS.map(s => [s.id, s]));
 
@@ -319,12 +322,17 @@ export default function MapComponent({
 
       const roadviewUrl = detail?.roadviewUrl || `https://map.kakao.com/link/roadview/${centerLat},${centerLng}`;
       const kakaoMapUrl = detail?.placeUrl || detail?.searchUrl || `https://map.kakao.com/link/search/${encodeURIComponent(title)}`;
+      const isPlateau = detail?.source === 'plateau';
+      const detailLinkLabel = isPlateau ? t('map.building.detailsOsm') : t('map.building.details');
+      const roadviewLinkLabel = isPlateau ? t('map.building.streetview') : t('map.building.roadview');
+      const mapLinkTitle = isPlateau ? t('map.building.plateauTitle') : t('map.building.kakaoTitle');
+      const loadingText = hasPlateauCoverage(centerLat, centerLng) ? t('map.building.loadingPlateau') : t('map.building.loading2d');
 
       return `
         <div class="kakao-card-popup" id="card-${popupId}">
-          <!-- Kakao Header: Title + Circular Arrow Link -->
+          <!-- Header: Title + Circular Arrow Link -->
           <div class="kakao-card-header">
-            <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-title-link" title="${t('map.building.kakaoTitle')}">
+            <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-title-link" title="${mapLinkTitle}">
               <span class="kakao-title-text">${title}</span>
               <span class="kakao-circle-arrow">
                 <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -346,13 +354,18 @@ export default function MapComponent({
             <span class="kakao-category-text">${category}</span>
             ${flrBadge ? `<span class="kakao-floor-badge">${flrBadge}</span>` : ''}
           </div>
+          ${isPlateau ? `
+            <div style="font-size:10.5px; font-weight:700; color:#0ea5e9; margin-top:2px;">
+              ${t('map.building.plateauSource', { year: detail.surveyYear || '2022' })}
+            </div>
+          ` : ''}
 
           <!-- Address & Phone Info Body -->
           <div class="kakao-body-info">
             ${loading ? `
               <div class="kakao-loading-row">
                 <span class="kakao-spinner"></span>
-                <span>${t('map.building.loading2d')}</span>
+                <span>${loadingText}</span>
               </div>
             ` : `
               ${road ? `
@@ -379,11 +392,11 @@ export default function MapComponent({
             `}
           </div>
 
-          <!-- Sub Links: 상세보기 | 로드뷰 | 주소 복사 -->
+          <!-- Sub Links -->
           <div class="kakao-sublinks-bar">
-            <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">${t('map.building.details')}</a>
+            <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">${detailLinkLabel}</a>
             <span class="kakao-sublink-div">|</span>
-            <a href="${roadviewUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">${t('map.building.roadview')}</a>
+            <a href="${roadviewUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">${roadviewLinkLabel}</a>
             <span class="kakao-sublink-div">|</span>
             <button id="btn-copy-${popupId}" class="kakao-sublink-btn">${t('map.building.copyAddr')}</button>
           </div>
@@ -452,13 +465,16 @@ export default function MapComponent({
 
     bindButtons(initialTitle, null);
 
-    // Fetch Kakao & 건축HUB detail in background
-    fetchKakaoBuildingDetail({
-      lat: centerLat,
-      lng: centerLng,
-      name: bld.name,
-      category: bld.category
-    }).then((detail) => {
+    // Fetch PLATEAU (Japan nationwide) or Kakao & 건축HUB (Korea) detail in background
+    const detailPromise = hasPlateauCoverage(centerLat, centerLng)
+      ? fetchPlateauBuildingDetail(centerLat, centerLng, bld.name)
+      : fetchKakaoBuildingDetail({
+          lat: centerLat,
+          lng: centerLng,
+          name: bld.name,
+          category: bld.category
+        });
+    detailPromise.then((detail) => {
       if (!popup.isOpen()) return;
       const resolvedTitle = detail?.name || initialTitle;
       popup.setContent(renderHtml(detail, false));

@@ -10,8 +10,13 @@ proj4.defs("EPSG:5181", "+proj=tmerc +lat_0=38 +lon_0=127 +k=1 +x_0=200000 +y_0=
 
 export { proj4 };
 
+export function isInNagoyaBounds(lat, lng) {
+  return lat >= 35.03 && lat <= 35.29 && lng >= 136.75 && lng <= 137.07;
+}
+
 export function isInvalidOceanCoordinate(lat, lng) {
   if (isNaN(lat) || isNaN(lng) || lat <= 0 || lng <= 0) return true;
+  if (isInNagoyaBounds(lat, lng)) return false;
   if (lat < 33.0 || lat > 38.9 || lng < 124.5 || lng > 131.9) return true;
   if (lng >= 129.138 && lng <= 129.149 && lat < 35.1540) return true;
   if (lng >= 129.149 && lng <= 129.156 && lat < 35.1510) return true;

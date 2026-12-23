@@ -76,7 +76,7 @@ export default function SettingsPanel({
         {/* 언어 선택 */}
         <section className="settings-section" style={{ borderTop: 'none', paddingTop: 0 }}>
           <h3>{t('lang.label')}</h3>
-          <div className="settings-segment" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }} role="group" aria-label={t('lang.label')}>
+          <div className="settings-segment" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }} role="group" aria-label={t('lang.label')}>
             <button
               type="button"
               className={lang === 'ko' ? 'active' : ''}
@@ -92,6 +92,14 @@ export default function SettingsPanel({
               onClick={() => setLang('en')}
             >
               {t('lang.en')}
+            </button>
+            <button
+              type="button"
+              className={lang === 'ja' ? 'active' : ''}
+              aria-pressed={lang === 'ja'}
+              onClick={() => setLang('ja')}
+            >
+              {t('lang.ja')}
             </button>
           </div>
           <p className="settings-help">{t('lang.help')}</p>

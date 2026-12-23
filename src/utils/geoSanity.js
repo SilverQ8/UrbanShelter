@@ -11,9 +11,16 @@
  * @param {number} lng 
  * @returns {boolean} true: 유효하지 않은 바다 좌표
  */
+export function isInNagoyaBounds(lat, lng) {
+  return lat >= 35.03 && lat <= 35.29 && lng >= 136.75 && lng <= 137.07;
+}
+
 export function isInvalidOceanCoordinate(lat, lng) {
   if (isNaN(lat) || isNaN(lng) || lat <= 0 || lng <= 0) return true;
-  
+
+  // 나고야 실측 OSM 데이터 구역 허용 (다른 일본/해외 영역은 차단 유지)
+  if (isInNagoyaBounds(lat, lng)) return false;
+
   // 한국 국토 전체 바운더리 검증
   if (lat < 33.0 || lat > 38.9 || lng < 124.5 || lng > 131.9) return true;
 

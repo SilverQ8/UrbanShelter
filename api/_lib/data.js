@@ -19,8 +19,14 @@ function loadJsonFile(relPathFromDataDir) {
   return [];
 }
 
-const nationwideCctvCache = loadJsonFile('cctvRealData.json');
-const nationwideStreetlightCache = loadJsonFile('streetlightRealData.json');
+const nationwideCctvCache = [
+  ...loadJsonFile('cctvRealData.json'),
+  ...loadJsonFile('nagoyaCctvs.json')
+];
+const nationwideStreetlightCache = [
+  ...loadJsonFile('streetlightRealData.json'),
+  ...loadJsonFile('nagoyaStreetlights.json')
+];
 const koreaDistricts = loadJsonFile('koreaDistricts.json');
 
 export function getCctvCache() {

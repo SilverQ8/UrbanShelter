@@ -1,5 +1,5 @@
 // 거리 표기 유틸: 1km 이상은 km(소수점 최대 2자리), 미만은 m 단위로 표시한다.
-import { getLang, translate } from './i18n';
+import { getLang, normalizeLang, translate } from './i18n';
 
 export function formatDistanceParts(meters) {
   const m = Math.abs(Number(meters) || 0);
@@ -14,9 +14,9 @@ export function formatDistance(meters) {
   return `${value}${unit}`;
 }
 
-// 시간 표기 유틸: 60분 미만은 "19분"/"19 min", 60분은 "1시간"/"1h", 65분은 "1시간 5분"/"1h 5 min"처럼 자연스럽게 표시한다.
+// 시간 표기 유틸: 60분 미만은 "19분"/"19 min", 60분은 "1시간"/"1h"/"1時間", 65분은 "1시간 5분"/"1h 5 min"/"1時間 5分"
 export function formatDurationParts(minutes, langOverride = null) {
-  const lang = langOverride === 'en' || langOverride === 'ko' ? langOverride : getLang();
+  const lang = langOverride ? normalizeLang(langOverride) : getLang();
   const total = Math.max(0, Math.round(Number(minutes) || 0));
   if (total >= 60) {
     const h = Math.floor(total / 60);
@@ -33,7 +33,7 @@ export function formatDurationParts(minutes, langOverride = null) {
 }
 
 export function formatDuration(minutes, langOverride = null) {
-  const lang = langOverride === 'en' || langOverride === 'ko' ? langOverride : getLang();
+  const lang = langOverride ? normalizeLang(langOverride) : getLang();
   const { value, unit } = formatDurationParts(minutes, lang);
   if (lang === 'en' && unit === 'min') {
     return `${value} ${unit}`;

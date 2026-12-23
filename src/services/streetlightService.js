@@ -1,8 +1,9 @@
 import rawFallbackStreetlights from '../data/streetlightRealData.json';
+import rawNagoyaStreetlights from '../data/nagoyaStreetlights.json';
 import { normalizeFacilityDataset } from '../utils/geoConverter';
 import { supabase } from './supabaseClient';
 
-const fallbackStreetlights = normalizeFacilityDataset(rawFallbackStreetlights);
+const fallbackStreetlights = normalizeFacilityDataset([...rawFallbackStreetlights, ...rawNagoyaStreetlights]);
 
 /**
  * Supabase 클라우드 데이터베이스에서 가로등 조회 (1순위 고속 서버 쿼리)

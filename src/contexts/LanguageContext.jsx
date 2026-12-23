@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { getLang, setCurrentLang, translate, applyDocumentLangMeta } from '../utils/i18n';
+import { getLang, setCurrentLang, translate, applyDocumentLangMeta, SUPPORTED_LANGS } from '../utils/i18n';
 
 const LanguageContext = createContext({
   lang: 'ko',
@@ -22,7 +22,8 @@ export function LanguageProvider({ children }) {
 
   const toggleLang = useCallback(() => {
     setLangState((prev) => {
-      const next = prev === 'en' ? 'ko' : 'en';
+      const idx = SUPPORTED_LANGS.indexOf(prev);
+      const next = SUPPORTED_LANGS[(idx + 1) % SUPPORTED_LANGS.length];
       return setCurrentLang(next);
     });
   }, []);

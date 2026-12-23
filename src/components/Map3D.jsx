@@ -5,6 +5,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { MAP_CENTER } from '../data/urbanNetwork';
 import { loadMapStyle, applyPedestrianTweaks, applyPoiFilter } from '../utils/mapStyle';
 import { fetchKakaoBuildingDetail } from '../services/kakaoService';
+import { fetchPlateauBuildingDetail, hasPlateauCoverage } from '../services/plateauService';
 import { findRefugesNearRoute } from '../services/rainService';
 import WeatherParticles from './WeatherParticles';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -461,26 +462,38 @@ export default function Map3D({
           const [lng, lat] = [e.lngLat.lng, e.lngLat.lat];
           const popupId = `m3d-${Math.random().toString(36).slice(2, 8)}`;
 
-          const tr = latestRef.current.t;
-          const floorText = tr('map.building.floorsApprox', { fl: Math.max(1, Math.round(height / 3.2)) });
+          const isPlateauArea = hasPlateauCoverage(lat, lng);
 
           const renderHtml = (detail, loading = false) => {
             const trNow = latestRef.current.t;
             const title = (detail?.name || name || trNow('map.building.defaultName')).replace(/[\uFFFD\uFFFE\uFEFF]/g, '').trim();
+            const isPlateau = detail?.source === 'plateau';
+            const bHeight = detail?.buildingHeight || height;
+            const flrBadge = detail?.groundFloors
+              ? trNow('map.building.floorsBadge', {
+                  g: detail.groundFloors,
+                  under: detail.undergroundFloors ? trNow('map.building.floorsUnder', { u: detail.undergroundFloors }) : '',
+                  h: bHeight
+                })
+              : trNow('map.building.floorsApprox', { fl: Math.max(1, Math.round(bHeight / 3.2)) });
 
-            const category = detail?.category || (height ? trNow('map.building.heightCat', { h: height }) : trNow('map.building.defaultCat'));
+            const category = detail?.category || (bHeight ? trNow('map.building.heightCat', { h: bHeight }) : trNow('map.building.defaultCat'));
             const road = detail?.roadAddress || '';
             const jibun = detail?.jibunAddress || '';
             const zoneNo = detail?.zoneNo || '';
             const phone = detail?.phone || '';
             const roadviewUrl = detail?.roadviewUrl || `https://map.kakao.com/link/roadview/${lat},${lng}`;
             const kakaoMapUrl = detail?.placeUrl || detail?.searchUrl || `https://map.kakao.com/link/search/${encodeURIComponent(title)}`;
+            const detailLinkLabel = isPlateau ? trNow('map.building.detailsOsm') : trNow('map.building.details');
+            const roadviewLinkLabel = isPlateau ? trNow('map.building.streetview') : trNow('map.building.roadview');
+            const mapLinkTitle = isPlateau ? trNow('map.building.plateauTitle') : trNow('map.building.kakaoTitle');
+            const loadingText = isPlateauArea ? trNow('map.building.loadingPlateau') : trNow('map.building.loading3d');
 
             return `
               <div class="kakao-card-popup" id="card-${popupId}">
-                <!-- Kakao Header: Title + Circular Arrow Link -->
+                <!-- Header: Title + Circular Arrow Link -->
                 <div class="kakao-card-header">
-                  <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-title-link" title="${trNow('map.building.kakaoTitle')}">
+                  <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-title-link" title="${mapLinkTitle}">
                     <span class="kakao-title-text">${title}</span>
                     <span class="kakao-circle-arrow">
                       <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -493,15 +506,20 @@ export default function Map3D({
                 <!-- Category & Height Meta -->
                 <div class="kakao-category-row">
                   <span class="kakao-category-text">${category}</span>
-                  <span class="kakao-floor-badge">${floorText}</span>
+                  <span class="kakao-floor-badge">${flrBadge}</span>
                 </div>
+                ${isPlateau ? `
+                  <div style="font-size:10.5px; font-weight:700; color:#0ea5e9; margin-top:2px;">
+                    ${trNow('map.building.plateauSource', { year: detail.surveyYear || '2022' })}
+                  </div>
+                ` : ''}
 
                 <!-- Address & Phone Info Body -->
                 <div class="kakao-body-info">
                   ${loading ? `
                     <div class="kakao-loading-row">
                       <span class="kakao-spinner"></span>
-                      <span>${trNow('map.building.loading3d')}</span>
+                      <span>${loadingText}</span>
                     </div>
                   ` : `
                     ${road ? `<div class="kakao-road-line">${road}</div>` : ''}
@@ -525,11 +543,11 @@ export default function Map3D({
                   `}
                 </div>
 
-                <!-- Sub Links: 상세보기 | 로드뷰 | 주소 복사 -->
+                <!-- Sub Links -->
                 <div class="kakao-sublinks-bar">
-                  <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">${trNow('map.building.details')}</a>
+                  <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">${detailLinkLabel}</a>
                   <span class="kakao-sublink-div">|</span>
-                  <a href="${roadviewUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">${trNow('map.building.roadview')}</a>
+                  <a href="${roadviewUrl}" target="_blank" rel="noopener noreferrer" class="kakao-sublink">${roadviewLinkLabel}</a>
                   <span class="kakao-sublink-div">|</span>
                   <button id="btn-copy-${popupId}" class="kakao-sublink-btn">${trNow('map.building.copyAddr')}</button>
                 </div>
@@ -594,7 +612,10 @@ export default function Map3D({
 
           bindButtons(name, null);
 
-          fetchKakaoBuildingDetail({ lat, lng, name }).then((detail) => {
+          const detailPromise = isPlateauArea
+            ? fetchPlateauBuildingDetail(lat, lng, name)
+            : fetchKakaoBuildingDetail({ lat, lng, name });
+          detailPromise.then((detail) => {
             if (!popup.isOpen()) return;
             const resolvedTitle = detail?.name || name || latestRef.current.t('map.building.defaultName');
             popup.setHTML(renderHtml(detail, false));

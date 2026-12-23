@@ -1,4 +1,6 @@
 // OpenStreetMap(Overpass API)에서 경로 주변의 실제 건물·나무를 가져와 그림자 계산에 쓴다.
+// 일본 전역(PLATEAU 446개 시·구)에서는 국토교통성 Project PLATEAU 공식 실측 건물 높이·층수로 보강한다.
+import { isPlateauBbox, fetchPlateauBuildingsForBounds, enrichBuildingsWithPlateau } from './plateauService';
 
 const ENDPOINTS = [
   'https://overpass.kumi.systems/api/interpreter',
@@ -145,8 +147,18 @@ export async function fetchOsmShadeData(bbox, signal) {
   for (let i = 0; i < attempts.length; i++) {
     const endpoint = attempts[i];
     try {
-      const json = await queryOverpass(endpoint, query, signal);
-      const result = { status: 'ok', ...parseElements(json.elements || []) };
+      const plateauPromise = isPlateauBbox({ south: s, west: w, north: n, east: e })
+        ? fetchPlateauBuildingsForBounds({ south: s, west: w, north: n, east: e }, signal).catch(() => [])
+        : Promise.resolve([]);
+      const [json, plateauBuildings] = await Promise.all([
+        queryOverpass(endpoint, query, signal),
+        plateauPromise
+      ]);
+      const parsed = parseElements(json.elements || []);
+      const buildings = plateauBuildings.length > 0
+        ? enrichBuildingsWithPlateau(parsed.buildings, plateauBuildings)
+        : parsed.buildings;
+      const result = { status: 'ok', buildings, trees: parsed.trees };
       cache.set(key, result);
       writeStored(key, { buildings: result.buildings, trees: result.trees });
       return result;

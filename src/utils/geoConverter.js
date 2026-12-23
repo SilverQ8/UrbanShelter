@@ -1,5 +1,5 @@
 import proj4 from 'proj4';
-import { isInvalidOceanCoordinate } from './geoSanity.js';
+import { isInvalidOceanCoordinate, isInNagoyaBounds } from './geoSanity.js';
 
 // ============================================================================
 // 1. 한국 주요 평면직각좌표계 및 타원체 정의 (TOWGS84 7-parameter 보정 포함)
@@ -66,11 +66,17 @@ export function detectAndNormalizeCoordinates(rawX, rawY, identifier = 'unknown'
   }
 
   // -------------------------------------------------------------------------
-  // Case 1. 표준 WGS84 위경도 (x=경도 124~132, y=위도 33~39)
+  // Case 1. 표준 WGS84 위경도 (한국 124~132.5, 33~39 또는 나고야 실측 구역)
   // -------------------------------------------------------------------------
-  if (x >= 124.0 && x <= 132.5 && y >= 33.0 && y <= 39.0) {
+  if (
+    (x >= 124.0 && x <= 132.5 && y >= 33.0 && y <= 39.0) ||
+    isInNagoyaBounds(y, x)
+  ) {
     const lat = Number(y.toFixed(6));
     const lng = Number(x.toFixed(6));
+    if (isInNagoyaBounds(lat, lng)) {
+      return { lat, lng, sourceCrs: 'EPSG:4326' };
+    }
     if (!isValidKoreaWgs84(lat, lng)) {
       console.warn(`[GeoSanity] 해상 또는 영토 외 이탈 WGS84: ID=${identifier}, lat=${lat}, lng=${lng}`);
       return null;
